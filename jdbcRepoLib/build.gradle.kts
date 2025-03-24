@@ -49,10 +49,11 @@ tasks.named<Test>("test") {
 
 val dockerDir: Directory = project.layout.projectDirectory.dir("src/test/docker/")
 val dockerComposePath = dockerDir.file("docker-compose.yml").toString()
+val docker = "/usr/local/bin/docker"
 
 task<Exec>("dbTestsUp") {
     commandLine(
-        "docker",
+        docker,
         "compose",
         "-p",
         "jdbc-repo",
@@ -67,10 +68,10 @@ task<Exec>("dbTestsUp") {
 }
 
 task<Exec>("dbTestsWait") {
-    commandLine("docker", "exec", "chat-db", "/app/bin/wait-for-postgres.sh", "localhost")
+    commandLine(docker, "exec", "chat-db", "/app/bin/wait-for-postgres.sh", "localhost")
     dependsOn("dbTestsUp")
 }
 
 task<Exec>("dbTestsDown") {
-    commandLine("docker", "compose", "-p", "jdbc-repo", "-f", dockerComposePath, "down", "chat-db")
+    commandLine(docker, "compose", "-p", "jdbc-repo", "-f", dockerComposePath, "down", "chat-db")
 }

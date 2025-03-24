@@ -15,10 +15,10 @@ import kotlin.test.assertTrue
 val DB_URL = System.getenv("DB_URL") ?: throw Exception("Missing env var DB_URL")
 
 class ChannelRepositoryTest {
-    private val connection: Connection = DriverManager.getConnection(DB_URL)
-    private val repository: Repository<String, Channel> =
+    private val connection: Connection = DriverManager.getConnection(DB_URL)//cria uma conexção com o banco de dados usando JDBC
+    private val repository: Repository<String, Channel> = //instancia um repositório (RepositoryReflect) que usa a reflexão para interagir com o banco de dados
         RepositoryReflect(connection, Channel::class) // ChannelRepositoryJdbc(connection)
-    private val channelRandom =
+    private val channelRandom = // cria um objeto channel, que será usado nos testes
         Channel("Random", ChannelType.PRIVATE, System.currentTimeMillis(), false, 400, 50, false, 0L)
 
     @BeforeEach
@@ -31,7 +31,7 @@ class ChannelRepositoryTest {
 
     @Test
     fun `retrieve a channel`() {
-        val retrieved = repository.getById("General")
+        val retrieved = repository.getById("General")// testa se o canal
         assertNotNull(retrieved)
     }
 
