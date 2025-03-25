@@ -2,6 +2,7 @@ package pt.isel
 
 import java.sql.Connection
 import kotlin.reflect.KClass
+import kotlin.reflect.cast
 import kotlin.reflect.full.memberProperties
 
 class RepositoryReflect<K : Any, T : Any>(
@@ -11,7 +12,7 @@ class RepositoryReflect<K : Any, T : Any>(
 
     private val tableName = domainKlass.simpleName ?: error("Class must have a name")
     private val properties = domainKlass.memberProperties.map { it.name }
-    private val idField = properties.filter { it == "id" }
+    private val idField = properties.filter { it == "id" }.first()
 
 
     override fun getById(id: K): T? {
@@ -40,11 +41,37 @@ class RepositoryReflect<K : Any, T : Any>(
     }
 
     override fun getAll(): List<T> {
-        TODO("Not yet implemented")
+        val query = "SELECT * FROM $tableName "
+
+        connection.prepareStatement(query).use { stmt ->
+            stmt.executeQuery().use { rs ->
+                val list = mutableListOf<T>()
+
+                val constructor = domainKlass.constructors.first()
+
+                while (rs.next()) {
+                    val args = constructor.parameters.map { param ->
+                        rs.getObject(param.name, param.type.javaClass)
+                    }
+                    list.add(constructor.call(*args.toTypedArray()))
+
+                }
+                return list
+            }
+        }
     }
 
+    //entity- objeto atualizado certo??????
     override fun update(entity: T) {
-        TODO("Not yet implemented")
+        val setClause = properties.joinToString { "$it = ?" } //para cada campo substitui por "campo = ?"
+        val query = "UPDATE $tableName SET $setClause WHERE $idField = ?" //cria a query
+        connection.prepareStatement(query).use { stmt ->
+            properties.forEachIndexed { index, prop ->
+                stmt.setObject(index + 1, domainKlass.memberProperties.find { it.name == prop }?.getter?.call(entity)) //para cada parametro do objeto vai fazer um call para colocar na query
+            }
+            stmt.setObject(properties.size + 1, idField) //atualiza o id na query
+            stmt.executeUpdate()
+        }
     }
 
     override fun deleteById(id: K) {
