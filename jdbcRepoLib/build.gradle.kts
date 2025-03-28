@@ -49,7 +49,10 @@ tasks.named<Test>("test") {
 
 val dockerDir: Directory = project.layout.projectDirectory.dir("src/test/docker/")
 val dockerComposePath = dockerDir.file("docker-compose.yml").toString()
-val docker = "/usr/local/bin/docker"
+var osName = System.getProperty("os.name").lowercase()
+
+
+val docker = if(osName.contains("windows")) "docker" else "/usr/local/bin/docker"
 
 task<Exec>("dbTestsUp") {
     commandLine(
