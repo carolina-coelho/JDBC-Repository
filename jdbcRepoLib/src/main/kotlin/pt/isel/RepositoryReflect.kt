@@ -4,13 +4,14 @@ import java.sql.Connection
 import kotlin.reflect.KClass
 import kotlin.reflect.cast
 import kotlin.reflect.full.memberProperties
+import kotlin.reflect.full.primaryConstructor
 
 class RepositoryReflect<K : Any, T : Any>(
     private val connection: Connection,
     private val domainKlass: KClass<T>,
 ) : Repository<K, T> {
 
-    private val tableName = domainKlass.simpleName ?: error("Class must have a name")
+    private val tableName = domainKlass.simpleName?.lowercase() + "s"
     private val properties = domainKlass.memberProperties.map { it.name }
     private val idField = properties.filter { it == "id" }.first()
 
@@ -47,11 +48,20 @@ class RepositoryReflect<K : Any, T : Any>(
             stmt.executeQuery().use { rs ->
                 val list = mutableListOf<T>()
 
-                val constructor = domainKlass.constructors.first()
+                val constructor = domainKlass.primaryConstructor!!
 
                 while (rs.next()) {
                     val args = constructor.parameters.map { param ->
-                        rs.getObject(param.name, param.type.javaClass)
+                        param.type.javaClass
+                        val kclass = param.type.classifier as KClass<*>
+                        val javaClass = kclass.java
+                        try {
+                            val v = rs.getObject(param.name, javaClass)
+                            v
+                        } catch (e: Exception) {
+                            println(e)
+                        }
+                        null
                     }
                     list.add(constructor.call(*args.toTypedArray()))
 
@@ -69,7 +79,9 @@ class RepositoryReflect<K : Any, T : Any>(
             properties.forEachIndexed { index, prop ->
                 stmt.setObject(index + 1, domainKlass.memberProperties.find { it.name == prop }?.getter?.call(entity)) //para cada parametro do objeto vai fazer um call para colocar na query
             }
-            stmt.setObject(properties.size + 1, idField) //atualiza o id na query
+            // Aqui vais buscar o valor real do campo 'id' no objeto entity
+            val idValue = domainKlass.memberProperties.find { it.name == idField }?.getter?.call(entity)
+            stmt.setObject(properties.size + 1, idValue)
             stmt.executeUpdate()
         }
     }

@@ -24,6 +24,7 @@ class ChatJdbcTest {
                 .fetchMessagesFromChannel("Development")
                 .forEach { logger.info("[${it.timestamp}] ${it.user.name}: ${it.content} (ID: ${it.id})") }
         }
+        print("teste")
     }
 }
 
