@@ -52,16 +52,30 @@ class RepositoryReflect<K : Any, T : Any>(
 
                 while (rs.next()) {
                     val args = constructor.parameters.map { param ->
+                        println("param.name ${param.name}")
+
+                        val paramName = param.name ?: error("Parameter name is null")
+
                         param.type.javaClass
                         val kclass = param.type.classifier as KClass<*>
-                        val javaClass = kclass.java
-                        try {
-                            val v = rs.getObject(param.name, javaClass)
-                            v
-                        } catch (e: Exception) {
-                            println(e)
+                        when(kclass.java.toString()){
+
+                            "long" -> {
+                                val value = rs.getLong(paramName)
+                                if (rs.wasNull()) null else value
+                            }
+                            "int" -> {
+                                val value = rs.getInt(paramName)
+                                if (rs.wasNull()) null else value
+                            }
+                            "string" -> rs.getString(paramName)
+
+                            "java.sql.Date" -> rs.getDate(paramName)
+
+                            else -> rs.getObject(paramName)
+
                         }
-                        null
+
                     }
                     list.add(constructor.call(*args.toTypedArray()))
 
@@ -87,6 +101,12 @@ class RepositoryReflect<K : Any, T : Any>(
     }
 
     override fun deleteById(id: K) {
-        TODO("Not yet implemented")
+            val query = "DELETE FROM $tableName WHERE $idField = ?"
+            connection.prepareStatement(query).use { stmt ->
+                stmt.setObject(1, id)
+                stmt.executeUpdate()
+
+        }
+
     }
 }
