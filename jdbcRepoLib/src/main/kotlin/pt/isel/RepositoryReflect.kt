@@ -33,7 +33,28 @@ class RepositoryReflect<K : Any, T : Any>(
 
             // Mapeia os valores do ResultSet para os parâmetros do construtor
             val args = constructor.parameters.map { param ->
-                rs.getObject(param.name, param.type.javaClass)
+
+                val paramName = param.name ?: error("Parameter name is null")
+                param.type.javaClass
+                val kclass = param.type.classifier as KClass<*>
+                when(kclass.java.toString()){
+
+                    "long" -> {
+                        val value = rs.getLong(paramName)
+                        if (rs.wasNull()) null else value
+                    }
+                    "int" -> {
+                        val value = rs.getInt(paramName)
+                        if (rs.wasNull()) null else value
+                    }
+                    "string" -> rs.getString(paramName)
+
+                    "java.sql.Date" -> rs.getDate(paramName)
+
+                    else -> rs.getObject(paramName)
+
+                }
+
             }
 
             // Cria a instância de T usando o construtor
@@ -77,7 +98,7 @@ class RepositoryReflect<K : Any, T : Any>(
                         }
 
                     }
-                    list.add(constructor.call(*args.toTypedArray()))
+                    list.add(constructor.call(*args.toTypedArray()))///////NAO USAR ADD!!!!!!!!!!!
 
                 }
                 return list
