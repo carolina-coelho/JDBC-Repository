@@ -24,97 +24,143 @@ class RepositoryReflect<K : Any, T : Any>(
             stmt.setObject(1, id)
 
             val rs = stmt.executeQuery()
-
-
             if (!rs.next()) return null
 
-            // Obtém o primeiro construtor da classe
             val constructor = domainKlass.constructors.first()
 
-            // Mapeia os valores do ResultSet para os parâmetros do construtor
             val args = constructor.parameters.map { param ->
-
                 val paramName = param.name ?: error("Parameter name is null")
-                param.type.javaClass
+
+                // Obtem a propriedade correspondente
+                val prop = domainKlass.memberProperties.find { it.name == paramName }
+                    ?: error("No property found for parameter $paramName")
+
+                // Verifica se tem @Column
+                val columnAnnotation = prop.annotations.filterIsInstance<Column>().firstOrNull()
+                val columnName = columnAnnotation?.name ?: paramName
+
                 val kclass = param.type.classifier as KClass<*>
-                when(kclass.java.toString()){
 
-                    "long" -> {
-                        val value = rs.getLong(paramName)
-                        if (rs.wasNull()) null else value
+                // Se for uma entidade (tem @Table), então é FK
+                if (kclass.annotations.any { it is Table }) {
+                    // Lê valor da FK no resultset
+                    val fkValue = rs.getObject(columnName)
+                    // Cria repositório e chama getById
+                    val repo = RepositoryReflect<Any, Any>(connection, kclass as KClass<Any>)
+                    repo.getById(fkValue)
+                } else {
+                    // Tipos primitivos e simples
+                    when (kclass) {
+                        Long::class -> {
+                            val value = rs.getLong(columnName)
+                            if (rs.wasNull()) null else value
+                        }
+                        Int::class -> {
+                            val value = rs.getInt(columnName)
+                            if (rs.wasNull()) null else value
+                        }
+                        String::class -> rs.getString(columnName)
+                        java.sql.Date::class -> rs.getDate(columnName)
+                        else -> rs.getObject(columnName)
                     }
-                    "int" -> {
-                        val value = rs.getInt(paramName)
-                        if (rs.wasNull()) null else value
-                    }
-                    "string" -> rs.getString(paramName)
-
-                    "java.sql.Date" -> rs.getDate(paramName)
-
-                    else -> rs.getObject(paramName)
-
                 }
-
             }
 
-            // Cria a instância de T usando o construtor
             return constructor.call(*args.toTypedArray())
         }
     }
 
     override fun getAll(): List<T> {
-        val query = "SELECT * FROM $tableName "
+        val query = "SELECT * FROM $tableName"
 
         connection.prepareStatement(query).use { stmt ->
             stmt.executeQuery().use { rs ->
                 val list = mutableListOf<T>()
-
                 val constructor = domainKlass.primaryConstructor!!
 
                 while (rs.next()) {
                     val args = constructor.parameters.map { param ->
-                        println("param.name ${param.name}")
-
                         val paramName = param.name ?: error("Parameter name is null")
-
-                        param.type.javaClass
+                        val prop = domainKlass.memberProperties.find { it.name == paramName }
+                            ?: error("No property found for parameter $paramName")
+                        val columnAnnotation = prop.annotations.filterIsInstance<Column>().firstOrNull()
+                        val columnName = columnAnnotation?.name ?: paramName
                         val kclass = param.type.classifier as KClass<*>
-                        when(kclass.java.toString()){
 
-                            "long" -> {
-                                val value = rs.getLong(paramName)
-                                if (rs.wasNull()) null else value
+                        if (kclass.annotations.any { it is Table }) {
+                            // Extrai a classe do tipo da PK da entidade referida
+                            val pkClass = kclass.memberProperties
+                                .find { it.annotations.any { it is Pk } }
+                                ?.returnType
+                                ?.classifier as? KClass<*>
+                                ?: error("No @Pk property found in ${kclass.simpleName}")
+
+                            val fkValue = when (pkClass) {
+                                Long::class -> rs.getLong(columnName).takeIf { !rs.wasNull() }
+                                Int::class -> rs.getInt(columnName).takeIf { !rs.wasNull() }
+                                String::class -> rs.getString(columnName)
+                                java.sql.Date::class -> rs.getDate(columnName)
+                                else -> rs.getObject(columnName)
                             }
-                            "int" -> {
-                                val value = rs.getInt(paramName)
-                                if (rs.wasNull()) null else value
+
+                            if (fkValue == null) null
+                            else {
+                                val repo = RepositoryReflect<Any, Any>(connection, kclass as KClass<Any>)
+                                repo.getById(fkValue)
                             }
-                            "string" -> rs.getString(paramName)
-
-                            "java.sql.Date" -> rs.getDate(paramName)
-
-                            else -> rs.getObject(paramName)
-
+                        } else {
+                            when (kclass) {
+                                Long::class -> rs.getLong(columnName).takeIf { !rs.wasNull() }
+                                Int::class -> rs.getInt(columnName).takeIf { !rs.wasNull() }
+                                String::class -> rs.getString(columnName)
+                                java.sql.Date::class -> rs.getDate(columnName)
+                                else -> rs.getObject(columnName)
+                            }
                         }
-
                     }
-                    list.add(constructor.call(*args.toTypedArray()))///////NAO USAR ADD!!!!!!!!!!!
 
+                    list += constructor.call(*args.toTypedArray())
                 }
+
                 return list
             }
         }
     }
 
-    //entity- objeto atualizado certo??????
     override fun update(entity: T) {
-        val setClause = properties.joinToString { "$it = ?" } //para cada campo substitui por "campo = ?"
-        val query = "UPDATE $tableName SET $setClause WHERE $idField = ?" //cria a query
-        connection.prepareStatement(query).use { stmt ->
-            properties.forEachIndexed { index, prop ->
-                stmt.setObject(index + 1, domainKlass.memberProperties.find { it.name == prop }?.getter?.call(entity)) //para cada parametro do objeto vai fazer um call para colocar na query
+        val setClause = properties.joinToString { propName ->
+            val prop = domainKlass.memberProperties.find { it.name == propName }!!
+            val isEntity = prop.returnType.classifier is KClass<*> &&
+                    (prop.returnType.classifier as KClass<*>).annotations.any { it is Table }
+            if (isEntity) {
+                val column = prop.annotations.filterIsInstance<Column>().firstOrNull()
+                    ?: error("Entity property '$propName' needs a @Column annotation")
+                "${column.name} = ?"
+            } else {
+                "$propName = ?"
             }
-            // Aqui vais buscar o valor real do campo 'id' no objeto entity
+        }
+
+        val query = "UPDATE $tableName SET $setClause WHERE $idField = ?"
+
+        connection.prepareStatement(query).use { stmt ->
+            properties.forEachIndexed { index, propName ->
+                val prop = domainKlass.memberProperties.find { it.name == propName }!!
+                val value = prop.getter.call(entity)
+                val kclass = prop.returnType.classifier as? KClass<*>
+
+                val toSet = if (kclass != null && kclass.annotations.any { it is Table }) {
+                    // Campo é uma entidade -> extrai o valor da PK
+                    val pkProp = kclass.memberProperties.find { it.annotations.any { it is Pk } }
+                        ?: error("No @Pk found in ${kclass.simpleName}")
+                    pkProp.getter.call(value)
+                } else {
+                    value
+                }
+
+                stmt.setObject(index + 1, toSet)
+            }
+
             val idValue = domainKlass.memberProperties.find { it.name == idField }?.getter?.call(entity)
             stmt.setObject(properties.size + 1, idValue)
             stmt.executeUpdate()
@@ -122,12 +168,10 @@ class RepositoryReflect<K : Any, T : Any>(
     }
 
     override fun deleteById(id: K) {
-            val query = "DELETE FROM $tableName WHERE $idField = ?"
-            connection.prepareStatement(query).use { stmt ->
-                stmt.setObject(1, id)
-                stmt.executeUpdate()
-
+        val query = "DELETE FROM $tableName WHERE $idField = ?"
+        connection.prepareStatement(query).use { stmt ->
+            stmt.setObject(1, id)
+            stmt.executeUpdate()
         }
-
     }
 }
