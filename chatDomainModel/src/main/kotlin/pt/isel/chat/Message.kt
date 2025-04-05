@@ -9,6 +9,6 @@ data class Message(
     @Pk val id: Long,
     val content: String,
     val timestamp: Long,
-    @Column("user_id") val user: User,
+    @Column("user_id") val user: User, //obter um mapper de user e fazer um getbyid
     @Column("channel_name")val channel: Channel,
 )

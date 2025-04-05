@@ -3,6 +3,7 @@ package pt.isel
 import java.sql.Connection
 import kotlin.reflect.KClass
 import kotlin.reflect.cast
+import kotlin.reflect.full.findAnnotation
 import kotlin.reflect.full.memberProperties
 import kotlin.reflect.full.primaryConstructor
 
@@ -81,13 +82,18 @@ class RepositoryReflect<K : Any, T : Any>(
                 while (rs.next()) {
                     val args = constructor.parameters.map { param ->
                         val paramName = param.name ?: error("Parameter name is null")
+
                         val prop = domainKlass.memberProperties.find { it.name == paramName }
                             ?: error("No property found for parameter $paramName")
-                        val columnAnnotation = prop.annotations.filterIsInstance<Column>().firstOrNull()
-                        val columnName = columnAnnotation?.name ?: paramName
+
+                        val columnName = prop.findAnnotation<Column>()?.name ?: prop.name
+
                         val kclass = param.type.classifier as KClass<*>
 
                         if (kclass.annotations.any { it is Table }) {
+                            val fkColumnName = prop.findAnnotation<Column>()?.name
+                                ?: error("Missing @Column annotation for foreign key field '${prop.name}'")
+
                             // Extrai a classe do tipo da PK da entidade referida
                             val pkClass = kclass.memberProperties
                                 .find { it.annotations.any { it is Pk } }
