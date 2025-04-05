@@ -3,7 +3,6 @@ package pt.isel
 import java.sql.Connection
 import kotlin.reflect.KClass
 import kotlin.reflect.KParameter
-import kotlin.reflect.cast
 import kotlin.reflect.full.findAnnotation
 import kotlin.reflect.full.memberProperties
 import kotlin.reflect.full.primaryConstructor
@@ -32,26 +31,7 @@ class RepositoryReflect<K : Any, T : Any>(
             constructor.parameters.forEach { param ->
                 val paramName = param.findAnnotation<Column>()?.name ?: param.name
 
-                // Obtem a propriedade correspondente
-                //val prop = domainKlass.memberProperties.find { it.name == paramName }
-                // ?: error("No property found for parameter $paramName")
-
-                // Verifica se tem @Column
-                //val columnAnnotation = prop.annotations.filterIsInstance<Column>().firstOrNull()
-                //val columnName = columnAnnotation?.name ?: paramName
-
                 val kclass = param.type.classifier as KClass<*>
-
-                // Se for uma entidade (tem @Table), então é FK
-                //if (kclass.annotations.any { it is Table }) { //necessita-se para o message
-                // Lê valor da FK no resultset
-                //val fkValue = rs.getObject(columnName)
-                // Cria repositório e chama getById
-                //val repo = RepositoryReflect<Any, Any>(connection, kclass as KClass<Any>)
-                //repo.getById(fkValue)
-
-                // } else {
-                // Tipos primitivos e simples
 
                 val value = when (kclass) {
                     Long::class -> rs.getLong(paramName).takeIf { !rs.wasNull() }
@@ -64,7 +44,13 @@ class RepositoryReflect<K : Any, T : Any>(
                         enumName?.let {
                             java.lang.Enum.valueOf(kclass.java as Class<out Enum<*>>, it)
                         }
-                    } else null
+                    } else {
+                        val fkValue = rs.getObject(paramName)
+                        val repo =
+                            RepositoryReflect<Any, Any>(connection, kclass as KClass<Any>) //criamos um novo repositório
+                        repo.getById(fkValue)
+
+                    }//outras tabelas
 
                 }
 
@@ -105,7 +91,14 @@ class RepositoryReflect<K : Any, T : Any>(
                                 enumName?.let {
                                     java.lang.Enum.valueOf(kclass.java as Class<out Enum<*>>, it)
                                 }
-                            } else null
+                            } else {
+                                val fkValue = rs.getObject(paramName)
+                                val repo = RepositoryReflect<Any, Any>(
+                                    connection,
+                                    kclass as KClass<Any>
+                                ) //criamos um novo repositório
+                                repo.getById(fkValue)
+                            }
 
                         }
                         map[param] = value
@@ -122,16 +115,13 @@ class RepositoryReflect<K : Any, T : Any>(
 
     override fun update(entity: T) {
         val allprop = domainKlass.memberProperties.filter { it.findAnnotation<Pk>() == null }
-        val setClause = allprop.joinToString { prop ->
-            val prop = domainKlass.memberProperties.find { it.name == prop.name }
-                ?: throw IllegalArgumentException("No Property")
-            val params = domainKlass.primaryConstructor?.parameters?.find { it.name == prop.name }
-                ?: throw IllegalArgumentException("No Parameter")
-            val anotation = params.findAnnotation<Column>()?.name ?: params.name
-            "$anotation = ?"
 
+        val setClause = allprop.joinToString { prop ->
+            val param = domainKlass.primaryConstructor?.parameters?.find { it.name == prop.name }
+                ?: throw IllegalArgumentException("No constructor parameter for property '${prop.name}'")
+            val columnName = param.findAnnotation<Column>()?.name ?: param.name
+            "$columnName = ?"
         }
-        println("setClause $setClause")
 
         val query = "UPDATE $tableName SET $setClause WHERE ${idField.name} = ?"
 
@@ -139,25 +129,38 @@ class RepositoryReflect<K : Any, T : Any>(
             allprop.forEachIndexed { index, prop ->
                 val rawValue = prop.getter.call(entity)
 
-                val value = if (rawValue != null && rawValue::class.java.isEnum) {
-                    (rawValue as Enum<*>).name
-                } else {
-                    rawValue
+                val valueToSet = when {
+                    rawValue == null -> null
+
+                    rawValue::class.java.isEnum -> (rawValue as Enum<*>).name
+
+                    isPrimitiveOrBasicType(rawValue) -> rawValue // 👈 agora isto está certo
+
+                    else -> {
+                        val kclass = rawValue::class
+                        val repo = RepositoryReflect<Any, Any>(connection, kclass as KClass<Any>)
+                        repo.update(rawValue)
+
+                        val pkProp = kclass.memberProperties.find { it.findAnnotation<Pk>() != null }
+                            ?: error("No @Pk found in ${kclass.simpleName}")
+                        pkProp.getter.call(rawValue)
+                    }
                 }
 
+
                 if (rawValue != null && rawValue::class.java.isEnum) {
-                    stmt.setObject(index + 1, value, java.sql.Types.OTHER)
+                    stmt.setObject(index + 1, valueToSet, java.sql.Types.OTHER)
                 } else {
-                    stmt.setObject(index + 1, value)
+                    stmt.setObject(index + 1, valueToSet)
                 }
             }
 
-            stmt.setObject(allprop.size + 1, idField.getter.call(entity))
-
+            val idValue = idField.getter.call(entity)
+            stmt.setObject(allprop.size + 1, idValue)
             stmt.executeUpdate()
         }
-
     }
+
 
     override fun deleteById(id: K) {
         val query = "DELETE FROM $tableName WHERE ${idField.name} = ?"
@@ -166,4 +169,12 @@ class RepositoryReflect<K : Any, T : Any>(
             stmt.executeUpdate()
         }
     }
+
+    private fun isPrimitiveOrBasicType(value: Any?): Boolean {
+        return when (value) {
+            is String, is Number, is Boolean, is java.sql.Date -> true
+            else -> false
+        }
+    }
+
 }
