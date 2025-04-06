@@ -1,4 +1,5 @@
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import pt.isel.DB_URL
 import pt.isel.Repository
 import pt.isel.RepositoryReflect
@@ -17,6 +18,14 @@ class BalletSchoolRepositoryTest {
     fun `getAll should return 2 ballet schools`() {
         val schools = repository.getAll()
         assertEquals(2, schools.size)
+    }
+
+    @Test
+    fun `can retrieve BalletSchool with dancers and shows`() {
+        val school = repository.getById(1L)
+        assertEquals("Academia de Coimbra", school?.name)
+        assertTrue(school?.dancers!!.isNotEmpty())
+        assertTrue(school.shows.isNotEmpty())
     }
 
     @Test

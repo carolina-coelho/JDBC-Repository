@@ -4,6 +4,12 @@ CREATE TYPE permission AS ENUM ('READ_ONLY', 'READ_WRITE');
 -- Enum for ChannelType
 CREATE TYPE channel_type AS ENUM ('PUBLIC', 'PRIVATE');
 
+-- Enum para DanceStyle
+CREATE TYPE dance_style AS ENUM ('CLASSICAL', 'CONTEMPORARY', 'JAZZ', 'HIP_HOP', 'BALLET');
+
+-- Enum para ShowLevel
+CREATE TYPE show_level AS ENUM ('BEGINNER', 'INTERMEDIATE', 'ADVANCED', 'PROFESSIONAL');
+
 -- User table
 CREATE TABLE users
 (
@@ -54,7 +60,8 @@ CREATE TABLE dancer
      name            VARCHAR(32) NOT NULL,
      age             INT NOT NULL,
      role            VARCHAR(32) NOT NULL,
-     experienceYears INT NOT NULL
+     experienceYears INT NOT NULL,
+     style           VARCHAR(32)
 );
 
 -- Show table
@@ -63,7 +70,8 @@ CREATE TABLE show
      id       SERIAL PRIMARY KEY,
      title    VARCHAR(64) NOT NULL,
      date     DATE NOT NULL,
-     duration INT NOT NULL
+     duration INT NOT NULL,
+     level    VARCHAR(64)
 );
 
 -- Association between show and dancer (now uses IDs)

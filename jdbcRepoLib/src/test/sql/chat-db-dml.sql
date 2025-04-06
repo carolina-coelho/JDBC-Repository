@@ -52,20 +52,20 @@ VALUES ('Hello everyone!', 1707721000, 1, 'General'),
 
 ---------------------------
 -- Dancers
-INSERT INTO dancer (name, age, role, experienceYears)
-VALUES ('Clara', 18, 'Principal', 5),
-       ('Lucas', 21, 'Soloist', 7),
-       ('Maya', 19, 'Corps de Ballet', 3),
-       ('Tiago', 25, 'Principal', 9),
-       ('Inês', 20, 'Soloist', 6),
-       ('Miguel', 22, 'Corps de Ballet', 4);
+INSERT INTO dancer (name, age, role, experienceYears, style)
+VALUES ('Clara', 18, 'Principal', 5, 'CLASSICAL'),
+       ('Lucas', 21, 'Soloist', 7, 'CONTEMPORARY'),
+       ('Maya', 19, 'Corps de Ballet', 3, 'BALLET'),
+       ('Tiago', 25, 'Principal', 9, 'BALLET'),
+       ('Inês', 20, 'Soloist', 6, 'CLASSICAL'),
+       ('Miguel', 22, 'Corps de Ballet', 4, 'CONTEMPORARY');
 
 -- Shows
-INSERT INTO show (title, date, duration)
-VALUES ('Lago dos Cisnes',     '2025-05-01', 120),
-       ('O Quebra-Nozes',      '2025-06-15', 110),
-       ('Giselle',             '2025-07-20', 105),
-       ('Dom Quixote',         '2025-08-10', 130);
+INSERT INTO show (title, date, duration, level)
+VALUES ('Lago dos Cisnes',     '2025-05-01', 120, 'ADVANCED'),
+       ('O Quebra-Nozes',      '2025-06-15', 110, 'ADVANCED'),
+       ('Giselle',             '2025-07-20', 105, 'BEGINNER'),
+       ('Dom Quixote',         '2025-08-10', 130, 'BEGINNER');
 
 -- Ballet Schools
 INSERT INTO balletSchool (name, location)
@@ -75,27 +75,11 @@ VALUES ('Escola Nacional de Dança', 'Lisboa'),
 
 -- Show performers
 INSERT INTO show_performer (show_id, dancer_id)
-VALUES ((SELECT id FROM show WHERE title = 'Lago dos Cisnes'), (SELECT id FROM dancer WHERE name = 'Clara')),
-       ((SELECT id FROM show WHERE title = 'Lago dos Cisnes'), (SELECT id FROM dancer WHERE name = 'Lucas')),
-       ((SELECT id FROM show WHERE title = 'O Quebra-Nozes'), (SELECT id FROM dancer WHERE name = 'Maya')),
-       ((SELECT id FROM show WHERE title = 'O Quebra-Nozes'), (SELECT id FROM dancer WHERE name = 'Tiago')),
-       ((SELECT id FROM show WHERE title = 'Giselle'),        (SELECT id FROM dancer WHERE name = 'Inês')),
-       ((SELECT id FROM show WHERE title = 'Giselle'),        (SELECT id FROM dancer WHERE name = 'Lucas')),
-       ((SELECT id FROM show WHERE title = 'Dom Quixote'),    (SELECT id FROM dancer WHERE name = 'Miguel')),
-       ((SELECT id FROM show WHERE title = 'Dom Quixote'),    (SELECT id FROM dancer WHERE name = 'Clara'));
+VALUES (201, 101), (201, 102), (202, 103);
 
 -- Ballet School dancers
 INSERT INTO balletSchool_dancer (school_id, dancer_id)
-VALUES ((SELECT id FROM balletSchool WHERE name = 'Escola Nacional de Dança'), (SELECT id FROM dancer WHERE name = 'Clara')),
-       ((SELECT id FROM balletSchool WHERE name = 'Escola Nacional de Dança'), (SELECT id FROM dancer WHERE name = 'Lucas')),
-       ((SELECT id FROM balletSchool WHERE name = 'Escola Nacional de Dança'), (SELECT id FROM dancer WHERE name = 'Maya')),
-       ((SELECT id FROM balletSchool WHERE name = 'Academia Clássica'),        (SELECT id FROM dancer WHERE name = 'Tiago')),
-       ((SELECT id FROM balletSchool WHERE name = 'Academia Clássica'),        (SELECT id FROM dancer WHERE name = 'Inês')),
-       ((SELECT id FROM balletSchool WHERE name = 'Academia Clássica'),        (SELECT id FROM dancer WHERE name = 'Miguel'));
-
+VALUES (1, 101), (1, 102);
 -- Ballet School shows
 INSERT INTO balletSchool_show (school_id, show_id)
-VALUES ((SELECT id FROM balletSchool WHERE name = 'Escola Nacional de Dança'), (SELECT id FROM show WHERE title = 'Lago dos Cisnes')),
-       ((SELECT id FROM balletSchool WHERE name = 'Escola Nacional de Dança'), (SELECT id FROM show WHERE title = 'Giselle')),
-       ((SELECT id FROM balletSchool WHERE name = 'Academia Clássica'),        (SELECT id FROM show WHERE title = 'O Quebra-Nozes')),
-       ((SELECT id FROM balletSchool WHERE name = 'Academia Clássica'),        (SELECT id FROM show WHERE title = 'Dom Quixote'));
+VALUES (1, 201), (1, 202);
