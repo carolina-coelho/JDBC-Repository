@@ -1,4 +1,3 @@
-
 -- Enum para DanceStyle
 CREATE TYPE dance_style AS ENUM ('CLASSICAL', 'CONTEMPORARY', 'JAZZ', 'HIP_HOP', 'BALLET');
 
