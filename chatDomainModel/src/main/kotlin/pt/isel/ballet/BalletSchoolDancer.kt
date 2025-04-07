@@ -1,4 +1,4 @@
-package pt.isel.chat
+package pt.isel.ballet
 
 import pt.isel.Column
 import pt.isel.Pk

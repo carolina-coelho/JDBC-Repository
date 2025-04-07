@@ -1,4 +1,4 @@
-package pt.isel.chat
+package pt.isel.ballet
 
 enum class DanceStyle {
     CLASSICAL,

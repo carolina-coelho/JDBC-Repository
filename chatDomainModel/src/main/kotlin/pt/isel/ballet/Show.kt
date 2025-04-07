@@ -1,7 +1,7 @@
+package pt.isel.ballet
+
 import pt.isel.Pk
 import pt.isel.Table
-import pt.isel.chat.Dancer
-import pt.isel.chat.ShowLevel
 
 @Table("show")
 data class Show(
