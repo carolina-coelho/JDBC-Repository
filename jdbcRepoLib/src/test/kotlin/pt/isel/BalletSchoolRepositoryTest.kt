@@ -9,7 +9,7 @@ import java.sql.DriverManager
 import kotlin.test.Ignore
 import kotlin.test.Test
 
-@Ignore
+
 class BalletSchoolRepositoryTest {
     private val connection: Connection = DriverManager.getConnection(DB_URL)
     private val repository: Repository<Long, BalletSchool> =

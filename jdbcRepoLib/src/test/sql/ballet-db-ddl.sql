@@ -10,7 +10,7 @@ CREATE TABLE balletSchool
 (
     id       SERIAL PRIMARY KEY,
     name     VARCHAR(32) NOT NULL,
-    location VARCHAR(32) NOT NULL,
+    location VARCHAR(32) NOT NULL
 );
 
 -- Dancer table

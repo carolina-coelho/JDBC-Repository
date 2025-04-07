@@ -12,7 +12,7 @@ class RepositoryReflect<K : Any, T : Any>(
     private val domainKlass: KClass<T>,
 ) : Repository<K, T> {
 
-    private val tableName = domainKlass.findAnnotation<Table>()?.name?.lowercase() ?: domainKlass.simpleName?.lowercase()
+    private val tableName = domainKlass.simpleName?.lowercase()
     private val idField = domainKlass.memberProperties.first { it.findAnnotation<Pk>() != null }
 
 
@@ -133,7 +133,7 @@ class RepositoryReflect<K : Any, T : Any>(
 
                     rawValue::class.java.isEnum -> (rawValue as Enum<*>).name
 
-                    isPrimitiveOrBasicType(rawValue) -> rawValue
+                    isPrimitiveOrBasicType(rawValue) -> rawValue // 👈 agora isto está certo
 
                     else -> {
                         val kclass = rawValue::class
