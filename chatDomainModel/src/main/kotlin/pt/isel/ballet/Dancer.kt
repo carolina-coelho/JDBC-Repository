@@ -1,5 +1,6 @@
 package pt.isel.ballet
 
+import pt.isel.Column
 import pt.isel.Pk
 import pt.isel.Table
 
@@ -11,5 +12,6 @@ data class Dancer(
     val age: Int,
     val role: String,
     val experienceYears: Int,
+    @Column("ballet_School_id") val balletSchool: BalletSchool,
     val style: DanceStyle
 )
