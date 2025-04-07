@@ -4,7 +4,7 @@ import pt.isel.Pk
 import pt.isel.Table
 import pt.isel.chat.Channel
 
-@Table("balletschool")
+@Table("balletSchool")
 data class BalletSchool(
     @Pk val id : Long,
     val name: String,

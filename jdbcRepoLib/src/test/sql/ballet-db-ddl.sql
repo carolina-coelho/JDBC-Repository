@@ -5,6 +5,14 @@ CREATE TYPE dance_style AS ENUM ('CLASSICAL', 'CONTEMPORARY', 'JAZZ', 'HIP_HOP',
 -- Enum para ShowLevel
 CREATE TYPE show_level AS ENUM ('BEGINNER', 'INTERMEDIATE', 'ADVANCED', 'PROFESSIONAL');
 -----------
+-- Ballet school table
+CREATE TABLE balletSchool
+(
+    id       SERIAL PRIMARY KEY,
+    name     VARCHAR(32) NOT NULL,
+    location VARCHAR(32) NOT NULL,
+);
+
 -- Dancer table
 CREATE TABLE dancer
 (
@@ -16,7 +24,8 @@ CREATE TABLE dancer
 	 ballet_School_id  INT NOT NULL REFERENCES balletSchool (id) ON DELETE CASCADE,
      style           dance_style NOT NULL
 );
--- pt.isel.ballet.Show table
+
+-- Show table
 CREATE TABLE show
 (
      id       SERIAL PRIMARY KEY,
@@ -26,12 +35,3 @@ CREATE TABLE show
 	 ballet_School_id  INT NOT NULL REFERENCES balletSchool (id) ON DELETE CASCADE,
      level    show_level NOT NULL
 );
-
--- Ballet school table
-CREATE TABLE balletSchool
-(
-    id       SERIAL PRIMARY KEY,
-    name     VARCHAR(32) NOT NULL,
-    location VARCHAR(32) NOT NULL,
-);
-
