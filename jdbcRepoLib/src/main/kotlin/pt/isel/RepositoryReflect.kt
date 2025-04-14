@@ -103,6 +103,39 @@ class RepositoryReflect<K : Any, T : Any>(
                         map[param] = value
                     }
 
+                    /*fun mapRowToEntety(rs: ResultSet): Any{
+		val constructor= constructor.parameters.forEach { param ->
+                        val paramName = param.findAnnotation<Column>()?.name ?: param.name
+                        ?: error("Parameter name is null")
+
+                        val kclass = param.type.classifier as KClass<*>
+
+                        val value = when (kclass) {
+                            Long::class -> rs.getLong(paramName).takeIf { !rs.wasNull() }
+                            Boolean::class -> rs.getBoolean(paramName).takeIf { !rs.wasNull() }
+                            Int::class -> rs.getInt(paramName).takeIf { !rs.wasNull() }
+                            String::class -> rs.getString(paramName)
+                            java.sql.Date::class -> rs.getDate(paramName)
+                            else -> if (kclass.java.isEnum) {
+                                val enumName = rs.getString(paramName)
+                                enumName?.let {
+                                    java.lang.Enum.valueOf(kclass.java as Class<out Enum<*>>, it)
+                                }
+                            } else {
+                                val fkValue = rs.getObject(paramName)
+                                val repo = RepositoryReflect<Any, Any>(
+                                    connection,
+                                    kclass as KClass<Any>
+                                ) //criamos um novo repositório
+                                repo.getById(fkValue)
+                            }
+
+                        }
+                        map[param] = value
+                    }
+
+	}*/
+
                     list += constructor.callBy(map)
                 }
 
