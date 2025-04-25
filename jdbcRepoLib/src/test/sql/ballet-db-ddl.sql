@@ -31,6 +31,8 @@ CREATE TABLE show
      title    VARCHAR(64) NOT NULL,
      date     DATE NOT NULL,
      duration INT NOT NULL,
-	 ballet_School_id  INT NOT NULL REFERENCES balletSchool (id) ON DELETE CASCADE,
+	 //ballet_School_id  INT NOT NULL REFERENCES balletSchool (id) ON DELETE CASCADE,
+     dancers_ids INT NOT NULL REFERENCERS dancer(id)
      level    show_level NOT NULL
 );
+
