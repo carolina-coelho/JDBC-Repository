@@ -10,7 +10,6 @@ data class Show(
     val title: String,
     val date: String,
     val duration: Int, // duração em minutos
-    //@Column("ballet_School_id") val ballet: BalletSchool,
-    @Column("dancers_ids") val dancers: List<Dancer>,
+    @Column("ballet_School_id") val ballet: BalletSchool,
     val level: ShowLevel
 )

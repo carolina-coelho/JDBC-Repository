@@ -20,6 +20,7 @@ class UserRepositoryTest {
         fun repositories() =
             listOf<Repository<Long, User>>(
                 RepositoryReflect(connection, User::class),
+                loadDynamicRepo(connection, User::class)  // Aqui está a adição do repositório dinâmico
             )
     }
 
@@ -50,7 +51,6 @@ class UserRepositoryTest {
         assertNotNull(retrieved)
         assertEquals(updatedBob, retrieved)
     }
-
 
     @ParameterizedTest
     @MethodSource("repositories")

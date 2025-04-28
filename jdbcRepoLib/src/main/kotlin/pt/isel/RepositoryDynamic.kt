@@ -13,6 +13,12 @@ import java.net.URLClassLoader
 import java.sql.Connection
 import kotlin.reflect.KClass
 import kotlin.reflect.KType
+import java.lang.classfile.ClassBuilder
+import java.lang.classfile.ClassFile
+import java.lang.classfile.CodeBuilder
+import java.lang.classfile.MethodBuilder
+import java.lang.constant.MethodTypeDesc
+
 
 private const val PACKAGE_NAME: String = "pt.isel"
 private val packageFolder = PACKAGE_NAME.replace(".", "/")
@@ -56,10 +62,47 @@ private fun <T : Any> buildRepositoryClassfile(domainKlass: KClass<T>): KClass<o
  * class that extends RepositoryReflect, and then saves it to the
  * corresponding class file.
  */
+
+//----------------------- Comentários Foram Feitos Á Mão (depois tirar) ---------------------
+
 fun <T : Any> buildRepositoryByteArray(
     className: String,
     domainKlass: KClass<T>,
 ) {
+   /* val internalName = "$PACKAGE_NAME.$className".replace('.', '/')//ex.: pt.isel.RepositoryDynUser -> pt/isel/RepositoryDynUser(formato JVM)
+
+    val superName = RepositoryReflect::class.java.name.replace('.', '/')//ex.: nome da SuperClasse pt/isel/RepositoryReflect
+
+    // Criação da classe dinâmica/pública chamada RepositoryDynX que extende RepositoryReflect
+    val classBuilder = ClassBuilder()
+        .withClassName(internalName)  // RepositoryDynX
+        .withSuperclass(superName)    // Extende RepositoryReflect
+        .withFlags(ClassFile.ACC_PUBLIC)  // Define a classe como pública
+
+    // Adiciona o construtor à classe
+    classBuilder.withMethod("<init>", "(Ljava/sql/Connection;)V") { method: MethodBuilder ->
+        method.withFlags(ClassFile.ACC_PUBLIC)  // Torna o construtor público
+        method.withCode { code: CodeBuilder ->  //CodeBuilder : ferramenta que nos permite gerar as instruções bytecode que a JVM vai executar.
+            //código do contrutor
+            code.aload(0)  // Carrega "this", ou seja a instância da classe
+            code.aload(1)  // Carrega "conn" (argumento do construtor) para que possamos passá-lo para o construtor da superclasse.
+            code.invokespecial(ClassDesc.of(superName), "<init>",  MethodTypeDesc.of(ClassDesc.of(Connection::class.java.name)))  // Chama super(conn), que é o construtor da superClasse
+            //superName : nome da superClasse (ex.: pt/isel/RepositoryReflect)
+            //<init> : nome do construtor
+            //"(Ljava/sql/Connection;)V" : assinatura tipica do metodo (o tipo do parâmetro, neste caso um Connection, recebe um objeto e não retorna nada(void))
+            code.return_()  // Termina o metodo
+        }
+    }
+
+    // Gera o bytecode
+    val bytecode = classBuilder.build().toByteArray()
+
+    // Escreve o bytecode no ficheiro .class
+    val file = File("$root/$packageFolder/$className.class")
+    file.parentFile.mkdirs()  // Cria os diretórios caso não existam
+    file.writeBytes(bytecode)  // Escreve o bytecode no ficheiro
+
+    */
     TODO()
 }
 

@@ -15,3 +15,4 @@ data class Dancer(
     @Column("ballet_School_id") val balletSchool: BalletSchool,
     val style: DanceStyle
 )
+
