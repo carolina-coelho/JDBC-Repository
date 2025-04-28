@@ -69,7 +69,7 @@ fun <T : Any> buildRepositoryByteArray(
     className: String,
     domainKlass: KClass<T>,
 ) {
-   /* val internalName = "$PACKAGE_NAME.$className".replace('.', '/')//ex.: pt.isel.RepositoryDynUser -> pt/isel/RepositoryDynUser(formato JVM)
+    val internalName = "$PACKAGE_NAME.$className".replace('.', '/')//ex.: pt.isel.RepositoryDynUser -> pt/isel/RepositoryDynUser(formato JVM)
 
     val superName = RepositoryReflect::class.java.name.replace('.', '/')//ex.: nome da SuperClasse pt/isel/RepositoryReflect
 
@@ -102,8 +102,8 @@ fun <T : Any> buildRepositoryByteArray(
     file.parentFile.mkdirs()  // Cria os diretórios caso não existam
     file.writeBytes(bytecode)  // Escreve o bytecode no ficheiro
 
-    */
-    TODO()
+
+
 }
 
 /**
