@@ -19,7 +19,7 @@ import java.lang.classfile.CodeBuilder
 import java.lang.classfile.MethodBuilder
 import java.lang.constant.MethodTypeDesc
 
-
+/*
 private const val PACKAGE_NAME: String = "pt.isel"
 private val packageFolder = PACKAGE_NAME.replace(".", "/")
 
@@ -103,7 +103,6 @@ fun <T : Any> buildRepositoryByteArray(
     file.writeBytes(bytecode)  // Escreve o bytecode no ficheiro
 
 
-
 }
 
 /**
@@ -134,3 +133,5 @@ fun KType.descriptor(): ClassDesc {
     val klass = this.classifier as KClass<*>
     return klass.descriptor()
 }
+
+ */

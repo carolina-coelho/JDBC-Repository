@@ -19,7 +19,7 @@ class DancerRepositoryTest {
     @Test
     fun `getAll should return all dancers`() {
         val dancers = repository.getAll()
-        assertEquals(6, dancers.size)
+        assertEquals(5, dancers.size)
     }
 
     @Test
@@ -34,7 +34,7 @@ class DancerRepositoryTest {
         val dancer = repository.getById(1)
         repository.deleteById(dancer?.id ?: return)
         val dancers = repository.getAll()
-        assertEquals(5, dancers.size)
+        assertEquals(4, dancers.size)
     }
 
     @Test

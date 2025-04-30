@@ -8,25 +8,65 @@ import kotlin.reflect.full.findAnnotation
 import kotlin.reflect.full.memberProperties
 import kotlin.reflect.full.primaryConstructor
 
-open class RepositoryReflect<K : Any, T : Any>(
+class RepositoryReflect<K : Any, T : Any>(
     private val connection: Connection,
     private val domainKlass: KClass<T>,
 ) : Repository<K, T> {
 
-    private val tableName = domainKlass.simpleName?.lowercase()
+    private val tableName = domainKlass.simpleName?.lowercase() + "s"
+    private val properties = domainKlass.memberProperties.map { it.name }
     private val idField = domainKlass.memberProperties.first { it.findAnnotation<Pk>() != null }
 
+    private fun mapRowToEntity(rs: ResultSet): T {
+        val constructor = domainKlass.primaryConstructor ?: error("No constructor")
+        val map = mutableMapOf<KParameter, Any?>()
+
+        for (param in constructor.parameters) {
+            val paramName = param.findAnnotation<Column>()?.name ?: param.name
+            ?: error("Parameter name is null")
+
+            val kclass = param.type.classifier as? KClass<*>
+                ?: error("Parameter type is not a KClass")
+
+            val value = when (kclass) {
+                Long::class -> rs.getLong(paramName).takeIf { !rs.wasNull() }
+                Boolean::class -> rs.getBoolean(paramName).takeIf { !rs.wasNull() }
+                Int::class -> rs.getInt(paramName).takeIf { !rs.wasNull() }
+                String::class -> rs.getString(paramName)
+                java.sql.Date::class -> rs.getDate(paramName)
+                else -> {
+                    if (kclass.java.isEnum) {
+                        rs.getString(paramName)?.let {
+                            java.lang.Enum.valueOf(kclass.java as Class<out Enum<*>>, it)
+                        }
+                    } else {
+                        val fkValue = rs.getObject(paramName)
+                        if (fkValue == null) null
+                        else {
+                            val repo = RepositoryReflect<Any, Any>(
+                                connection,
+                                kclass as KClass<Any>
+                            )
+                            repo.getById(fkValue)
+                        }
+                    }
+                }
+            }
+
+            map[param] = value
+        }
+
+        return constructor.callBy(map) as T
+    }
 
     override fun getById(id: K): T? {
         val query = "SELECT * FROM $tableName WHERE ${idField.name} = ?"
 
         connection.prepareStatement(query).use { stmt ->
             stmt.setObject(1, id)
-
-            val rs = stmt.executeQuery()
-            if (!rs.next()) return null
-
-            return mapRowToEntity(rs)
+            stmt.executeQuery().use { rs ->
+                return if (rs.next()) mapRowToEntity(rs) else null
+            }
         }
     }
 
@@ -36,12 +76,9 @@ open class RepositoryReflect<K : Any, T : Any>(
         connection.prepareStatement(query).use { stmt ->
             stmt.executeQuery().use { rs ->
                 val list = mutableListOf<T>()
-                val constructor = domainKlass.primaryConstructor ?: throw IllegalArgumentException("No constructor")
-
                 while (rs.next()) {
                     list += mapRowToEntity(rs)
                 }
-
                 return list
             }
         }
@@ -50,14 +87,12 @@ open class RepositoryReflect<K : Any, T : Any>(
 
     override fun update(entity: T) {
         val allprop = domainKlass.memberProperties.filter { it.findAnnotation<Pk>() == null }
-
         val setClause = allprop.joinToString { prop ->
             val param = domainKlass.primaryConstructor?.parameters?.find { it.name == prop.name }
                 ?: throw IllegalArgumentException("No constructor parameter for property '${prop.name}'")
             val columnName = param.findAnnotation<Column>()?.name ?: param.name
             "$columnName = ?"
         }
-
         val query = "UPDATE $tableName SET $setClause WHERE ${idField.name} = ?"
 
         connection.prepareStatement(query).use { stmt ->
@@ -89,54 +124,17 @@ open class RepositoryReflect<K : Any, T : Any>(
                     stmt.setObject(index + 1, valueToSet)
                 }
             }
-
             val idValue = idField.getter.call(entity)
             stmt.setObject(allprop.size + 1, idValue)
             stmt.executeUpdate()
         }
     }
-
-
     override fun deleteById(id: K) {
         val query = "DELETE FROM $tableName WHERE ${idField.name} = ?"
         connection.prepareStatement(query).use { stmt ->
             stmt.setObject(1, id)
             stmt.executeUpdate()
         }
-    }
-
-    open fun mapRowToEntity(rs: ResultSet): T {
-        val constructor = domainKlass.primaryConstructor ?: throw IllegalArgumentException("No constructor")
-        val map = mutableMapOf<KParameter, Any?>()
-
-        constructor.parameters.forEach { param ->
-            val paramName = param.findAnnotation<Column>()?.name ?: param.name
-            ?: error("Parameter name is null")
-
-            val kclass = param.type.classifier as KClass<*>
-
-            val value = when (kclass) {
-                Long::class -> rs.getLong(paramName).takeIf { !rs.wasNull() }
-                Boolean::class -> rs.getBoolean(paramName).takeIf { !rs.wasNull() }
-                Int::class -> rs.getInt(paramName).takeIf { !rs.wasNull() }
-                String::class -> rs.getString(paramName)
-                java.sql.Date::class -> rs.getDate(paramName)
-                else -> if (kclass.java.isEnum) {
-                    val enumName = rs.getString(paramName)
-                    enumName?.let {
-                        java.lang.Enum.valueOf(kclass.java as Class<out Enum<*>>, it)
-                    }
-                } else {
-                    val fkValue = rs.getObject(paramName)
-                    val repo = RepositoryReflect<Any, Any>(connection, kclass as KClass<Any>)
-                    repo.getById(fkValue)
-                }
-            }
-
-            map[param] = value
-        }
-
-        return constructor.callBy(map)
     }
 
     private fun isPrimitiveOrBasicType(value: Any?): Boolean {

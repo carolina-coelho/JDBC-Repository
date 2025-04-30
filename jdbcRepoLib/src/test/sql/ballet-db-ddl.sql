@@ -5,32 +5,31 @@ CREATE TYPE dance_style AS ENUM ('CLASSICAL', 'CONTEMPORARY', 'JAZZ', 'HIP_HOP',
 CREATE TYPE show_level AS ENUM ('BEGINNER', 'INTERMEDIATE', 'ADVANCED', 'PROFESSIONAL');
 -----------
 -- Ballet school table
-CREATE TABLE balletSchool
-(
-    id       SERIAL PRIMARY KEY,
-    name     VARCHAR(32) NOT NULL,
-    location VARCHAR(32) NOT NULL
+CREATE TABLE balletschools (
+    id SERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    location TEXT NOT NULL
 );
 
 -- Dancer table
-CREATE TABLE dancer
-(
-     id              SERIAL PRIMARY KEY,
-     name            VARCHAR(32) NOT NULL,
-     age             INT NOT NULL,
-     role            VARCHAR(32) NOT NULL,
-     experienceYears INT NOT NULL,
-	 ballet_School_id  INT NOT NULL REFERENCES balletSchool (id) ON DELETE CASCADE,
-     style           dance_style NOT NULL
+CREATE TABLE dancers (
+    id SERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    age INT NOT NULL,
+    role TEXT NOT NULL,
+    experienceyears INT NOT NULL,
+    ballet_school_id INT NOT NULL,
+    style dance_style NOT NULL,
+    FOREIGN KEY (ballet_school_id) REFERENCES balletschools(id) ON DELETE CASCADE
 );
 
 -- Show table
-CREATE TABLE show
-(
-     id       SERIAL PRIMARY KEY,
-     title    VARCHAR(64) NOT NULL,
-     date     DATE NOT NULL,
-     duration INT NOT NULL,
-	 ballet_School_id  INT NOT NULL REFERENCES balletSchool (id) ON DELETE CASCADE,
-     level    show_level NOT NULL
+CREATE TABLE shows (
+    id SERIAL PRIMARY KEY,
+    title TEXT NOT NULL,
+    date TEXT NOT NULL,
+    duration INT NOT NULL,
+    ballet_school_id INT NOT NULL,
+    level show_level NOT NULL,
+    FOREIGN KEY (ballet_school_id) REFERENCES balletschools(id) ON DELETE CASCADE
 );

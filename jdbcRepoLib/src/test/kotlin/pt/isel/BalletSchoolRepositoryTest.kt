@@ -28,8 +28,10 @@ class BalletSchoolRepositoryTest {
     @Test
     fun `delete should remove a ballet school`() {
         val school = repository.getById(1)
+        println("schoolllllllllllllll $school")
         repository.deleteById(school?.id ?: return)
         val schools = repository.getAll()
+        println("schoolsssssssss $schools")
         assertEquals(1, schools.size)
     }
 }
