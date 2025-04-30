@@ -4,7 +4,7 @@ import pt.isel.Column
 import pt.isel.Pk
 import pt.isel.Table
 
-@Table("dancer")
+@Table("dancers")
 // Representa um bailarino ou bailarina
 data class Dancer(
     @Pk val id: Long,

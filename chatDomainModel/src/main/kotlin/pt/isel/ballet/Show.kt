@@ -4,7 +4,7 @@ import pt.isel.Column
 import pt.isel.Pk
 import pt.isel.Table
 
-@Table("show")
+@Table("shows")
 data class Show(
     @Pk val id: Long,
     val title: String,

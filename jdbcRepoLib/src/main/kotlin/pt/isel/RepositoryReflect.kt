@@ -13,7 +13,8 @@ class RepositoryReflect<K : Any, T : Any>(
     private val domainKlass: KClass<T>,
 ) : Repository<K, T> {
 
-    private val tableName = domainKlass.simpleName?.lowercase() + "s"
+    private val tableName: String = domainKlass.findAnnotation<Table>()?.name?.toLowerCase()
+        ?: error("Table name not found in annotation @Table")
     private val properties = domainKlass.memberProperties.map { it.name }
     private val idField = domainKlass.memberProperties.first { it.findAnnotation<Pk>() != null }
 
