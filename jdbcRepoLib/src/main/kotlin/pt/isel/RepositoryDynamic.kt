@@ -2,25 +2,20 @@ package pt.isel
 
 import java.io.File
 import java.lang.constant.ClassDesc
-import java.lang.constant.ConstantDescs.CD_boolean
-import java.lang.constant.ConstantDescs.CD_char
-import java.lang.constant.ConstantDescs.CD_double
-import java.lang.constant.ConstantDescs.CD_float
-import java.lang.constant.ConstantDescs.CD_int
-import java.lang.constant.ConstantDescs.CD_long
-import java.lang.constant.ConstantDescs.CD_short
 import java.net.URLClassLoader
 import java.sql.Connection
 import kotlin.reflect.KClass
 import kotlin.reflect.KType
 import java.lang.classfile.ClassBuilder
 import java.lang.classfile.ClassFile
+import java.lang.classfile.ClassFile.ACC_PUBLIC
 import java.lang.classfile.CodeBuilder
 import java.lang.classfile.MethodBuilder
+import java.lang.constant.ConstantDescs.*
 import java.lang.constant.MethodTypeDesc
 
-/*
-private const val PACKAGE_NAME: String = "pt.isel"
+
+private const val PACKAGE_NAME: String = "pt.isel.dynrepository"
 private val packageFolder = PACKAGE_NAME.replace(".", "/")
 
 private val root =
@@ -71,38 +66,50 @@ fun <T : Any> buildRepositoryByteArray(
 ) {
     val internalName = "$PACKAGE_NAME.$className".replace('.', '/')//ex.: pt.isel.RepositoryDynUser -> pt/isel/RepositoryDynUser(formato JVM)
 
-    val superName = RepositoryReflect::class.java.name.replace('.', '/')//ex.: nome da SuperClasse pt/isel/RepositoryReflect
+    val superCD = RepositoryReflect::class.descriptor()
 
     // Criação da classe dinâmica/pública chamada RepositoryDynX que extende RepositoryReflect
-    val classBuilder = ClassBuilder()
-        .withClassName(internalName)  // RepositoryDynX
-        .withSuperclass(superName)    // Extende RepositoryReflect
-        .withFlags(ClassFile.ACC_PUBLIC)  // Define a classe como pública
+    val repositoryCD = ClassDesc.of("${PACKAGE_NAME}.${className}")
+    val bytes =
+        ClassFile.of().build(repositoryCD) { clb ->
+            clb
+                .withSuperclass(superCD)    // Extende RepositoryReflect
+                .withFlags(ClassFile.ACC_PUBLIC)  // Define a classe como pública
+                .createConstructor(domainKlass)
+                // Adiciona o construtor à classe
 
-    // Adiciona o construtor à classe
-    classBuilder.withMethod("<init>", "(Ljava/sql/Connection;)V") { method: MethodBuilder ->
-        method.withFlags(ClassFile.ACC_PUBLIC)  // Torna o construtor público
+        }
+
+    // Escreve o bytecode no ficheiro .class
+
+    val file = File("$root/$packageFolder/$className.class")
+    file.parentFile.mkdirs()  // Cria os diretórios caso não existam
+    file.writeBytes(bytes)  // Escreve o bytecode no ficheiro
+}
+
+
+private fun ClassBuilder.createConstructor(domainKlass: KClass<*>): ClassBuilder {
+    withMethod(INIT_NAME, MethodTypeDesc.of(CD_void, Connection::class.descriptor()), ACC_PUBLIC) { method: MethodBuilder -> // fazer uma fun auxiliar
         method.withCode { code: CodeBuilder ->  //CodeBuilder : ferramenta que nos permite gerar as instruções bytecode que a JVM vai executar.
             //código do contrutor
+
             code.aload(0)  // Carrega "this", ou seja a instância da classe
             code.aload(1)  // Carrega "conn" (argumento do construtor) para que possamos passá-lo para o construtor da superclasse.
-            code.invokespecial(ClassDesc.of(superName), "<init>",  MethodTypeDesc.of(ClassDesc.of(Connection::class.java.name)))  // Chama super(conn), que é o construtor da superClasse
+            code.ldc(domainKlass.descriptor())
+            code.invokespecial(
+                RepositoryReflect::class.descriptor(),
+                INIT_NAME,
+                MethodTypeDesc.of(CD_void, Connection::class.descriptor(), Class::class.descriptor())
+            )  // Chama super(conn), que é o construtor da superClasse
+
             //superName : nome da superClasse (ex.: pt/isel/RepositoryReflect)
             //<init> : nome do construtor
             //"(Ljava/sql/Connection;)V" : assinatura tipica do metodo (o tipo do parâmetro, neste caso um Connection, recebe um objeto e não retorna nada(void))
+
             code.return_()  // Termina o metodo
         }
     }
-
-    // Gera o bytecode
-    val bytecode = classBuilder.build().toByteArray()
-
-    // Escreve o bytecode no ficheiro .class
-    val file = File("$root/$packageFolder/$className.class")
-    file.parentFile.mkdirs()  // Cria os diretórios caso não existam
-    file.writeBytes(bytecode)  // Escreve o bytecode no ficheiro
-
-
+    return this
 }
 
 /**
@@ -134,4 +141,3 @@ fun KType.descriptor(): ClassDesc {
     return klass.descriptor()
 }
 
- */

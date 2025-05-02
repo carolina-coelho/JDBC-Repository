@@ -8,10 +8,13 @@ import kotlin.reflect.full.findAnnotation
 import kotlin.reflect.full.memberProperties
 import kotlin.reflect.full.primaryConstructor
 
-class RepositoryReflect<K : Any, T : Any>(
+open class RepositoryReflect<K : Any, T : Any>(
     private val connection: Connection,
     private val domainKlass: KClass<T>,
 ) : Repository<K, T> {
+    constructor(connection: Connection,
+                domainClass: Class<T>): this(connection, domainClass::kotlin as KClass<T>) { }
+
 
     private val tableName: String = domainKlass.findAnnotation<Table>()?.name?.toLowerCase()
         ?: error("Table name not found in annotation @Table")
