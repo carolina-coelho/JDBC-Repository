@@ -13,7 +13,7 @@ open class RepositoryReflect<K : Any, T : Any>(
     private val domainKlass: KClass<T>,
 ) : Repository<K, T> {
     constructor(connection: Connection,
-                domainClass: Class<T>): this(connection, domainClass::kotlin as KClass<T>) { }
+                domainClass: Class<T>): this(connection, domainClass.kotlin) { }
 
 
     private val tableName: String = domainKlass.findAnnotation<Table>()?.name?.toLowerCase()

@@ -11,8 +11,11 @@ import java.lang.classfile.ClassFile
 import java.lang.classfile.ClassFile.ACC_PUBLIC
 import java.lang.classfile.CodeBuilder
 import java.lang.classfile.MethodBuilder
+import java.lang.constant.ConstantDescs
 import java.lang.constant.ConstantDescs.*
 import java.lang.constant.MethodTypeDesc
+import java.sql.ResultSet
+import kotlin.reflect.full.findAnnotation
 
 
 private const val PACKAGE_NAME: String = "pt.isel.dynrepository"
@@ -64,32 +67,98 @@ fun <T : Any> buildRepositoryByteArray(
     className: String,
     domainKlass: KClass<T>,
 ) {
-    val internalName = "$PACKAGE_NAME.$className".replace('.', '/')//ex.: pt.isel.RepositoryDynUser -> pt/isel/RepositoryDynUser(formato JVM)
-
+    val internalName = "$PACKAGE_NAME.$className".replace('.', '/')
     val superCD = RepositoryReflect::class.descriptor()
+    val repositoryCD = ClassDesc.of("${PACKAGE_NAME}.${className}")
+    val entityCD = domainKlass.descriptor()
 
     // Criação da classe dinâmica/pública chamada RepositoryDynX que extende RepositoryReflect
-    val repositoryCD = ClassDesc.of("${PACKAGE_NAME}.${className}")
-    val bytes =
-        ClassFile.of().build(repositoryCD) { clb ->
-            clb
-                .withSuperclass(superCD)    // Extende RepositoryReflect
-                .withFlags(ClassFile.ACC_PUBLIC)  // Define a classe como pública
-                .createConstructor(domainKlass)
-                // Adiciona o construtor à classe
+    val bytes = ClassFile.of().build(repositoryCD) { clb ->
+        clb
+            .withSuperclass(superCD)    // Extende RepositoryReflect
+            .withFlags(ClassFile.ACC_PUBLIC)  // Define a classe como pública
+            .createConstructor(domainKlass) // Adiciona o construtor à classe
 
-        }
+            // Adiciona o método mapRowToEntity
+            .withMethod(
+                "mapRowToEntity",
+                MethodTypeDesc.of(entityCD, ResultSet::class.descriptor()),
+                ACC_PUBLIC
+            ) { method ->
+                method.withCode { code ->
 
-    // Escreve o bytecode no ficheiro .class
+                    code.new_(entityCD)  // Criar uma nova instância da classe dinâmica
+                    code.dup()  // Duplicar para poder passar os parâmetros ao construtor
 
+                    // Instanciar a entidade T com argumentos do ResultSet
+                    val constructor = domainKlass.constructors.first()
+
+                    // Para cada parâmetro do construtor
+                    constructor.parameters.forEachIndexed { index, param ->
+                        val kclass = param.type.classifier as? KClass<*>
+                            ?: error("Parameter ${param.name} has no KClass")
+
+                        code.aload(1) // Carregar `rs` (argumento)
+                        code.sipush(index + 1) // Número da coluna (index + 1)
+
+                        when (kclass) {
+                            Long::class -> code.invokeinterface(
+                                ClassDesc.of(ResultSet::class.java.name),
+                                "getLong",
+                                MethodTypeDesc.of(CD_long, CD_int)
+                            )
+                            Int::class -> code.invokeinterface(
+                                ClassDesc.of(ResultSet::class.java.name),
+                                "getInt",
+                                MethodTypeDesc.of(CD_int, CD_int)
+                            )
+                            Boolean::class -> code.invokeinterface(
+                                ClassDesc.of(ResultSet::class.java.name),
+                                "getBoolean",
+                                MethodTypeDesc.of(CD_boolean, CD_int)
+                            )
+                            String::class -> code.invokeinterface(
+                                ClassDesc.of(ResultSet::class.java.name),
+                                "getString",
+                                MethodTypeDesc.of(CD_String, CD_int)
+                            )
+                            java.sql.Date::class -> code.invokeinterface(
+                                ClassDesc.of(ResultSet::class.java.name),
+                                "getDate",
+                                MethodTypeDesc.of(ClassDesc.of("java.sql.Date"), CD_int)
+                            )
+                            else -> error("Unsupported type in dynamic mapRowToEntity: $kclass")
+                        }
+                        }
+
+
+                    // Construir instância da entidade com os valores lidos
+                    val paramDescs = constructor.parameters.map { it.type.descriptor() }.toTypedArray()
+
+                    code.invokespecial(
+                        entityCD,
+                        "<init>",
+                        MethodTypeDesc.of(CD_void, *paramDescs)  // Assinatura do construtor
+                    )
+
+                    // Retornar a nova instância criada
+                    code.areturn()
+                }
+            }
+
+
+    }
+
+    // Escrever o bytecode no ficheiro .class
     val file = File("$root/$packageFolder/$className.class")
     file.parentFile.mkdirs()  // Cria os diretórios caso não existam
     file.writeBytes(bytes)  // Escreve o bytecode no ficheiro
 }
 
 
+
 private fun ClassBuilder.createConstructor(domainKlass: KClass<*>): ClassBuilder {
-    withMethod(INIT_NAME, MethodTypeDesc.of(CD_void, Connection::class.descriptor()), ACC_PUBLIC) { method: MethodBuilder -> // fazer uma fun auxiliar
+    withMethod(INIT_NAME, MethodTypeDesc.of(CD_void, Connection::class.descriptor()), ACC_PUBLIC) { method: MethodBuilder ->
         method.withCode { code: CodeBuilder ->  //CodeBuilder : ferramenta que nos permite gerar as instruções bytecode que a JVM vai executar.
             //código do contrutor
 
