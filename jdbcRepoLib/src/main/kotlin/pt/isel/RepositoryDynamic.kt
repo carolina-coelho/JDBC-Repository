@@ -16,6 +16,7 @@ import java.lang.constant.ConstantDescs.*
 import java.lang.constant.MethodTypeDesc
 import java.sql.ResultSet
 import kotlin.reflect.full.findAnnotation
+import kotlin.reflect.jvm.internal.impl.descriptors.ClassDescriptor
 
 
 private const val PACKAGE_NAME: String = "pt.isel.dynrepository"
@@ -66,6 +67,7 @@ fun <T : Any> buildRepositoryByteArray(
     className: String,
     domainKlass: KClass<T>,
 ) {
+
     val internalName = "$PACKAGE_NAME.$className".replace('.', '/')
     val superCD = RepositoryReflect::class.descriptor()
     val repositoryCD = ClassDesc.of("${PACKAGE_NAME}.${className}")
@@ -76,134 +78,10 @@ fun <T : Any> buildRepositoryByteArray(
             .withSuperclass(superCD)
             .withFlags(ClassFile.ACC_PUBLIC)
             .createConstructor(domainKlass)
+            .createmapRowToEntity(entityCD, domainKlass)
 
             // Adiciona o método mapRowToEntity
-            .withMethod(
-                "mapRowToEntity",
-                MethodTypeDesc.of(entityCD, ResultSet::class.descriptor()),
-                ACC_PUBLIC
-            ) { method ->
-                method.withCode { code ->
-                    code.new_(entityCD)  // Criar uma nova instância da classe dinâmica
-                    code.dup()  // Duplicar para poder passar os parâmetros ao construtor
-
-                    // Instanciar a entidade T com argumentos do ResultSet
-                    val constructor = domainKlass.constructors.first()
-
-                    // Para cada parâmetro do construtor
-                    constructor.parameters.forEachIndexed { index, param ->
-                        val kclass = param.type.classifier as? KClass<*>
-                            ?: error("Parameter ${param.name} has no KClass")
-                        val CD_RESULT_SET= ClassDesc.of(ResultSet::class.java.name)
-
-
-                        code.aload(1) // Carregar `rs` (argumento)
-                        code.sipush(index + 1) // Número da coluna (index + 1)
-
-                        when (kclass) {
-                            Long::class -> code.invokeinterface(
-                                CD_RESULT_SET,
-                                "getLong",
-                                MethodTypeDesc.of(CD_long, CD_int)
-                            )
-                            Int::class -> code.invokeinterface(
-                                CD_RESULT_SET,
-                                "getInt",
-                                MethodTypeDesc.of(CD_int, CD_int)
-                            )
-                            Boolean::class -> code.invokeinterface(
-                                CD_RESULT_SET,
-                                "getBoolean",
-                                MethodTypeDesc.of(CD_boolean, CD_int)
-                            )
-                            String::class -> code.invokeinterface(
-                                CD_RESULT_SET,
-                                "getString",
-                                MethodTypeDesc.of(CD_String, CD_int)
-                            )
-                            java.sql.Date::class -> code.invokeinterface(
-                                CD_RESULT_SET,
-                                "getDate",
-                                MethodTypeDesc.of(ClassDesc.of("java.sql.Date"), CD_int)
-                            )
-                            // Genérico para qualquer Enum
-                            else -> if (kclass.java.isEnum) {
-                                // Chama getString para obter a String representando o enum
-                                code.invokeinterface(
-                                    CD_RESULT_SET,
-                                    "getString",
-                                    MethodTypeDesc.of(CD_String, CD_int)
-                                )
-                                // Chama valueOf para transformar a String em um valor do enum
-                                code.invokestatic(
-                                    ClassDesc.of(kclass.java.name),
-                                    "valueOf",
-                                    MethodTypeDesc.of(kclass.descriptor(), CD_String)
-                                )
-                            } // Associações com entidades (User, Channel, etc.)
-                                else if(kclass.isEntityClass()){
-
-                                    code.aload(1) // carregar o ResultSet
-                                    code.sipush(index + 1)
-                                    code.invokeinterface(
-                                        CD_RESULT_SET,
-                                        "getObject",
-                                        MethodTypeDesc.of(CD_Object, CD_int)
-                                    )
-
-                                    // 2. carregar `this.connection`
-                                    code.aload(0) // this
-                                    code.getfield( // acessa o campo `connection` da superclasse
-                                        ClassDesc.of("pt.isel.RepositoryReflect"),
-                                        "connection",
-                                        ClassDesc.of("java.sql.Connection")
-                                    )
-
-
-                                    // 4. invokestatic RepositoryDynamicKt.loadDynamicRepo(conn, class)
-                                    code.invokestatic(
-                                        ClassDesc.of("pt.isel.RepositoryDynamicKt"),
-                                        "loadDynamicRepo",
-                                        MethodTypeDesc.of(
-                                            ClassDesc.of("pt.isel.RepositoryReflect"),
-                                            ClassDesc.of("java.sql.Connection")
-                                        )
-                                    )
-
-                                    // 5. swap → (repo, id)
-                                    code.swap()
-
-                                    // 6. repo.getById(id)
-                                    code.invokevirtual(
-                                        ClassDesc.of("pt.isel.RepositoryReflect"),
-                                        "getById",
-                                        MethodTypeDesc.of(CD_Object, CD_Object)
-                                    )
-
-                                    // 7. cast para tipo correto
-                                    code.checkcast(ClassDesc.of(kclass.java.name))
-                                }
-                                else {
-                                    error("Unsupported type in dynamic mapRowToEntity: $kclass")
-                                }
-                            }
-                        }
-
-
-                    // Construir instância da entidade com os valores lidos
-                    val paramDescs = constructor.parameters.map { it.type.descriptor() }.toTypedArray()
-
-                    code.invokespecial(
-                        entityCD,
-                        "<init>",
-                        MethodTypeDesc.of(CD_void, *paramDescs)  // Assinatura do construtor
-                    )
-
-                    // Retornar a nova instância criada
-                    code.areturn()
                 }
-            }
-    }
 
     // Escrever o bytecode no arquivo .class
     val file = File("$root/$packageFolder/$className.class")
@@ -249,6 +127,135 @@ private fun ClassBuilder.createConstructor(domainKlass: KClass<*>): ClassBuilder
             //"(Ljava/sql/Connection;)V" : assinatura tipica do metodo (o tipo do parâmetro, neste caso um Connection, recebe um objeto e não retorna nada(void))
 
             code.return_()  // Termina o metodo
+        }
+    }
+    return this
+}
+
+fun ClassBuilder.createmapRowToEntity(entityCD:ClassDesc, domainKlass: KClass<*>): ClassBuilder {
+    withMethod(
+        "mapRowToEntity",
+        MethodTypeDesc.of(entityCD, ResultSet::class.descriptor()),
+        ACC_PUBLIC
+    ) { method ->
+        method.withCode { code ->
+            code.new_(entityCD)  // Criar uma nova instância da classe dinâmica
+            code.dup()  // Duplicar para poder passar os parâmetros ao construtor
+
+            // Instanciar a entidade T com argumentos do ResultSet
+            val constructor = domainKlass.constructors.first()
+
+            val CD_RESULT_SET= ClassDesc.of(ResultSet::class.java.name)
+            // Para cada parâmetro do construtor
+            constructor.parameters.forEachIndexed { index, param ->
+                val kclass = param.type.classifier as? KClass<*>
+                    ?: error("Parameter ${param.name} has no KClass")
+
+
+                code.aload(1) // Carregar `rs` (argumento)
+                code.sipush(index + 1) // Número da coluna (index + 1)
+
+                when (kclass) {
+                    Long::class -> code.invokeinterface(
+                        CD_RESULT_SET,
+                        "getLong",
+                        MethodTypeDesc.of(CD_long, CD_int)
+                    )
+                    Int::class -> code.invokeinterface(
+                        CD_RESULT_SET,
+                        "getInt",
+                        MethodTypeDesc.of(CD_int, CD_int)
+                    )
+                    Boolean::class -> code.invokeinterface(
+                        CD_RESULT_SET,
+                        "getBoolean",
+                        MethodTypeDesc.of(CD_boolean, CD_int)
+                    )
+                    String::class -> code.invokeinterface(
+                        CD_RESULT_SET,
+                        "getString",
+                        MethodTypeDesc.of(CD_String, CD_int)
+                    )
+                    java.sql.Date::class -> code.invokeinterface(
+                        CD_RESULT_SET,
+                        "getDate",
+                        MethodTypeDesc.of(ClassDesc.of("java.sql.Date"), CD_int)
+                    )
+                    // Genérico para qualquer Enum
+                    else -> if (kclass.java.isEnum) {
+                        // Chama getString para obter a String representando o enum
+                        code.invokeinterface(
+                            CD_RESULT_SET,
+                            "getString",
+                            MethodTypeDesc.of(CD_String, CD_int)
+                        )
+                        // Chama valueOf para transformar a String em um valor do enum
+                        code.invokestatic(
+                            ClassDesc.of(kclass.java.name),
+                            "valueOf",
+                            MethodTypeDesc.of(kclass.descriptor(), CD_String)
+                        )
+                    } // Associações com entidades (User, Channel, etc.)
+                    else if(kclass.isEntityClass()){
+
+                        code.aload(1) // carregar o ResultSet(1º parametro)
+                        code.sipush(index + 1)
+                        code.invokeinterface(
+                            CD_RESULT_SET,
+                            "getObject",
+                            MethodTypeDesc.of(CD_Object, CD_int)
+                        )
+
+                        // 2. carregar `this.connection`
+                        code.aload(0) // this
+                        code.getfield( // acessa o campo `connection` da superclasse
+                            ClassDesc.of("pt.isel.RepositoryReflect"),
+                            "connection",
+                            ClassDesc.of("java.sql.Connection")
+                        )
+
+
+                        // 4. invokestatic RepositoryDynamicKt.loadDynamicRepo(conn, class)
+                        code.invokestatic(
+                            ClassDesc.of("pt.isel.RepositoryDynamicKt"),
+                            "loadDynamicRepo",
+                            MethodTypeDesc.of(
+                                ClassDesc.of("pt.isel.RepositoryReflect"),
+                                ClassDesc.of("java.sql.Connection")
+                            )
+                        )
+
+                        // 5. swap → (repo, id)
+                        code.swap()
+
+                        // 6. repo.getById(id)
+                        code.invokevirtual(
+                            ClassDesc.of("pt.isel.RepositoryReflect"),
+                            "getById",
+                            MethodTypeDesc.of(CD_Object, CD_Object)
+                        )
+
+                        // 7. cast para tipo correto
+                        code.checkcast(ClassDesc.of(kclass.java.name))
+                    }
+                    else {
+                        error("Unsupported type in dynamic mapRowToEntity: $kclass")
+                    }
+                }
+            }
+
+
+            // Construir instância da entidade com os valores lidos
+            val paramDescs = constructor.parameters.map { it.type.descriptor() }.toTypedArray()
+
+            code.invokespecial(
+                entityCD,
+                "<init>",
+                MethodTypeDesc.of(CD_void, *paramDescs)  // Assinatura do construtor
+            )
+
+            // Retornar a nova instância criada
+            code.areturn()
         }
     }
     return this

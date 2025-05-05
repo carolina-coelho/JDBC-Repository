@@ -9,7 +9,7 @@ import kotlin.reflect.full.memberProperties
 import kotlin.reflect.full.primaryConstructor
 
 open class RepositoryReflect<K : Any, T : Any>(
-    private val connection: Connection,
+    protected val connection: Connection,
     private val domainKlass: KClass<T>,
 ) : Repository<K, T> {
     constructor(connection: Connection,
@@ -21,7 +21,7 @@ open class RepositoryReflect<K : Any, T : Any>(
     private val properties = domainKlass.memberProperties.map { it.name }
     private val idField = domainKlass.memberProperties.first { it.findAnnotation<Pk>() != null }
 
-    private fun mapRowToEntity(rs: ResultSet): T {
+    open fun mapRowToEntity(rs: ResultSet): T {
         val constructor = domainKlass.primaryConstructor ?: error("No constructor")
         val map = mutableMapOf<KParameter, Any?>()
 
