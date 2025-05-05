@@ -72,14 +72,13 @@ fun <T : Any> buildRepositoryByteArray(
     val repositoryCD = ClassDesc.of("${PACKAGE_NAME}.${className}")
     val entityCD = domainKlass.descriptor()
 
-    // Criação da classe dinâmica/pública chamada RepositoryDynX que extende RepositoryReflect
     val bytes = ClassFile.of().build(repositoryCD) { clb ->
         clb
             .withSuperclass(superCD)    // Extende RepositoryReflect
             .withFlags(ClassFile.ACC_PUBLIC)  // Define a classe como pública
             .createConstructor(domainKlass) // Adiciona o construtor à classe
 
-            // Adiciona o metodo mapRowToEntity
+            // Adiciona o método mapRowToEntity
             .withMethod(
                 "mapRowToEntity",
                 MethodTypeDesc.of(entityCD, ResultSet::class.descriptor()),
@@ -101,43 +100,65 @@ fun <T : Any> buildRepositoryByteArray(
                         code.aload(1) // Carregar `rs` (argumento)
                         code.sipush(index + 1) // Número da coluna (index + 1)
 
-                        when (kclass) {
-                            Long::class -> code.invokeinterface(
+                        when {
+                            // Para tipos primitivos e String, como antes
+                            kclass == Long::class -> code.invokeinterface(
                                 ClassDesc.of(ResultSet::class.java.name),
                                 "getLong",
-                                MethodTypeDesc.of(CD_long, CD_int)
+                                MethodTypeDesc.of(CD_long, CD_String)
                             )
-                            Int::class -> code.invokeinterface(
+                            kclass == Int::class -> code.invokeinterface(
                                 ClassDesc.of(ResultSet::class.java.name),
                                 "getInt",
-                                MethodTypeDesc.of(CD_int, CD_int)
+                                MethodTypeDesc.of(CD_int, CD_String)
                             )
-                            Boolean::class -> code.invokeinterface(
+                            kclass == Boolean::class -> code.invokeinterface(
                                 ClassDesc.of(ResultSet::class.java.name),
                                 "getBoolean",
-                                MethodTypeDesc.of(CD_boolean, CD_int)
+                                MethodTypeDesc.of(CD_boolean, CD_String)
                             )
-                            String::class -> code.invokeinterface(
+                            kclass == String::class -> code.invokeinterface(
                                 ClassDesc.of(ResultSet::class.java.name),
                                 "getString",
-                                MethodTypeDesc.of(CD_String, CD_int)
+                                MethodTypeDesc.of(CD_String, CD_String)
                             )
-                            java.sql.Date::class -> code.invokeinterface(
+                            kclass == java.sql.Date::class -> code.invokeinterface(
                                 ClassDesc.of(ResultSet::class.java.name),
                                 "getDate",
-                                MethodTypeDesc.of(ClassDesc.of("java.sql.Date"), CD_int)
+                                MethodTypeDesc.of(ClassDesc.of("java.sql.Date"), CD_String)
                             )
-                            else -> error("Unsupported type in dynamic mapRowToEntity: $kclass")
-                        }
-                        }
+                            else -> {
+                                // Caso o campo seja uma chave estrangeira, ou seja, referencie outra tabela
+                                val refRepository = getRepositoryForType(kclass)  // Obtém o repositório da classe referenciada
 
+                                // Invoca o método getById no repositório da entidade referenciada
+                                code.aload(1) // Carregar `rs` (argumento)
+                                code.sipush(index + 1) // Carregar o índice da coluna
+                                code.invokeinterface(
+                                    ClassDesc.of(ResultSet::class.java.name),
+                                    "getLong",
+                                    MethodTypeDesc.of(CD_long, CD_String)
+                                )
+                                // Agora invoca o repositório para obter a instância da entidade referenciada
+                                code.invokeinterface(
+                                    refRepository,  // O repositório que foi carregado dinamicamente
+                                    "getById",
+                                    MethodTypeDesc.of(kclass.descriptor(), CD_long)
+                                )
+
+                                // Armazenar o objeto referenciado
+                                code.astore(index)
+                            }
+                        }
+                    }
 
                     // Construir instância da entidade com os valores lidos
                     val paramDescs = constructor.parameters.map { it.type.descriptor() }.toTypedArray()
 
+                    // Chamar o construtor da entidade
                     code.invokespecial(
                         entityCD,
-                        "<init>",
+                        "<init>",  // Nome do construtor
                         MethodTypeDesc.of(CD_void, *paramDescs)  // Assinatura do construtor
                     )
 
@@ -145,8 +166,6 @@ fun <T : Any> buildRepositoryByteArray(
                     code.areturn()
                 }
             }
-
-
     }
 
     // Escrever o bytecode no ficheiro .class
@@ -154,6 +173,22 @@ fun <T : Any> buildRepositoryByteArray(
     file.parentFile.mkdirs()  // Cria os diretórios caso não existam
     file.writeBytes(bytes)  // Escreve o bytecode no ficheiro
 }
+
+
+fun getRepositoryForType(kclass: KClass<*>): KClass<*> {
+    val className = kclass.simpleName
+    val repoClassName = "pt.isel.dynrepository.RepositoryDyn$className"
+
+    // Tente carregar dinamicamente a classe do repositório para o tipo
+    return try {
+        val repoClass = Class.forName(repoClassName).kotlin
+        repoClass as KClass<*>
+    } catch (e: ClassNotFoundException) {
+        error("No repository found for type $className")
+    }
+}
+
+
 
 
 

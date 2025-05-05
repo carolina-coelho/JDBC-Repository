@@ -1,12 +1,13 @@
 package pt.isel
 
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import pt.isel.chat.Channel
 import pt.isel.chat.ChannelType
 import pt.isel.chat.dao.ChannelRepositoryJdbc
 import java.sql.Connection
 import java.sql.DriverManager
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -15,10 +16,18 @@ import kotlin.test.assertTrue
 val DB_URL = System.getenv("DB_URL") ?: throw Exception("Missing env var DB_URL")
 
 class ChannelRepositoryTest {
-    private val connection: Connection = DriverManager.getConnection(DB_URL)//cria uma conexção com o banco de dados usando JDBC
-    private val repository: Repository<String, Channel> = //instancia um repositório (RepositoryReflect) que usa a reflexão para interagir com o banco de dados
-        RepositoryReflect(connection, Channel::class) // ChannelRepositoryJdbc(connection)
-    private val channelRandom = // cria um objeto channel, que será usado nos testes
+    companion object {
+        private val connection: Connection = DriverManager.getConnection(DB_URL)
+
+        @JvmStatic
+        fun repositories() =
+            listOf<Repository<String, Channel>>(
+                loadDynamicRepo(connection, Channel::class),  // Aqui está a adição do repositório dinâmico
+                //RepositoryReflect(connection, Channel::class) // Repositório tradicional
+            )
+    }
+
+    private val channelRandom =
         Channel("Random", ChannelType.PRIVATE, System.currentTimeMillis(), false, 400, 50, false, 0L)
 
     @BeforeEach
@@ -29,14 +38,16 @@ class ChannelRepositoryTest {
         }
     }
 
-    @Test
-    fun `retrieve a channel`() {
-        val retrieved = repository.getById("General")// testa se o canal
+    @ParameterizedTest
+    @MethodSource("repositories")
+    fun `retrieve a channel`(repository: Repository<String, Channel>) {
+        val retrieved = repository.getById("General")
         assertNotNull(retrieved)
     }
 
-    @Test
-    fun `update a channel`() {
+    @ParameterizedTest
+    @MethodSource("repositories")
+    fun `update a channel`(repository: Repository<String, Channel>) {
         val updatedChannel = channelRandom.copy(maxMembers = 200, isReadOnly = true)
         repository.update(updatedChannel)
 
@@ -46,15 +57,17 @@ class ChannelRepositoryTest {
         assertEquals(true, retrieved.isReadOnly)
     }
 
-    @Test
-    fun `delete a channel`() {
+    @ParameterizedTest
+    @MethodSource("repositories")
+    fun `delete a channel`(repository: Repository<String, Channel>) {
         repository.deleteById(channelRandom.name)
         val retrieved = repository.getById(channelRandom.name)
         assertNull(retrieved)
     }
 
-    @Test
-    fun `getAll should return all channels`() {
+    @ParameterizedTest
+    @MethodSource("repositories")
+    fun `getAll should return all channels`(repository: Repository<String, Channel>) {
         val channels: List<Channel> = repository.getAll()
         assertEquals(6, channels.size)
         assertTrue(channelRandom in channels)
