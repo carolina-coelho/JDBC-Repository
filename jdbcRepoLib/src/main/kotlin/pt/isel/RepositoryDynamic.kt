@@ -20,7 +20,6 @@ import kotlin.reflect.full.findAnnotation
 
 private const val PACKAGE_NAME: String = "pt.isel.dynrepository"
 private val packageFolder = PACKAGE_NAME.replace(".", "/")
-
 private val root =
     RepositoryReflect::class.java
         .getResource("/")
@@ -95,33 +94,35 @@ fun <T : Any> buildRepositoryByteArray(
                     constructor.parameters.forEachIndexed { index, param ->
                         val kclass = param.type.classifier as? KClass<*>
                             ?: error("Parameter ${param.name} has no KClass")
+                        val CD_RESULT_SET= ClassDesc.of(ResultSet::class.java.name)
+
 
                         code.aload(1) // Carregar `rs` (argumento)
                         code.sipush(index + 1) // Número da coluna (index + 1)
 
                         when (kclass) {
                             Long::class -> code.invokeinterface(
-                                ClassDesc.of(ResultSet::class.java.name),
+                                CD_RESULT_SET,
                                 "getLong",
                                 MethodTypeDesc.of(CD_long, CD_int)
                             )
                             Int::class -> code.invokeinterface(
-                                ClassDesc.of(ResultSet::class.java.name),
+                                CD_RESULT_SET,
                                 "getInt",
                                 MethodTypeDesc.of(CD_int, CD_int)
                             )
                             Boolean::class -> code.invokeinterface(
-                                ClassDesc.of(ResultSet::class.java.name),
+                                CD_RESULT_SET,
                                 "getBoolean",
                                 MethodTypeDesc.of(CD_boolean, CD_int)
                             )
                             String::class -> code.invokeinterface(
-                                ClassDesc.of(ResultSet::class.java.name),
+                                CD_RESULT_SET,
                                 "getString",
                                 MethodTypeDesc.of(CD_String, CD_int)
                             )
                             java.sql.Date::class -> code.invokeinterface(
-                                ClassDesc.of(ResultSet::class.java.name),
+                                CD_RESULT_SET,
                                 "getDate",
                                 MethodTypeDesc.of(ClassDesc.of("java.sql.Date"), CD_int)
                             )
@@ -129,7 +130,7 @@ fun <T : Any> buildRepositoryByteArray(
                             else -> if (kclass.java.isEnum) {
                                 // Chama getString para obter a String representando o enum
                                 code.invokeinterface(
-                                    ClassDesc.of(ResultSet::class.java.name),
+                                    CD_RESULT_SET,
                                     "getString",
                                     MethodTypeDesc.of(CD_String, CD_int)
                                 )
@@ -139,11 +140,55 @@ fun <T : Any> buildRepositoryByteArray(
                                     "valueOf",
                                     MethodTypeDesc.of(kclass.descriptor(), CD_String)
                                 )
-                            } else {
-                                error("Unsupported type in dynamic mapRowToEntity: $kclass")
+                            } // Associações com entidades (User, Channel, etc.)
+                                else if(kclass.isEntityClass()){
+
+                                    code.aload(1) // carregar o ResultSet
+                                    code.sipush(index + 1)
+                                    code.invokeinterface(
+                                        CD_RESULT_SET,
+                                        "getObject",
+                                        MethodTypeDesc.of(CD_Object, CD_int)
+                                    )
+
+                                    // 2. carregar `this.connection`
+                                    code.aload(0) // this
+                                    code.getfield( // acessa o campo `connection` da superclasse
+                                        ClassDesc.of("pt.isel.RepositoryReflect"),
+                                        "connection",
+                                        ClassDesc.of("java.sql.Connection")
+                                    )
+
+
+                                    // 4. invokestatic RepositoryDynamicKt.loadDynamicRepo(conn, class)
+                                    code.invokestatic(
+                                        ClassDesc.of("pt.isel.RepositoryDynamicKt"),
+                                        "loadDynamicRepo",
+                                        MethodTypeDesc.of(
+                                            ClassDesc.of("pt.isel.RepositoryReflect"),
+                                            ClassDesc.of("java.sql.Connection")
+                                        )
+                                    )
+
+                                    // 5. swap → (repo, id)
+                                    code.swap()
+
+                                    // 6. repo.getById(id)
+                                    code.invokevirtual(
+                                        ClassDesc.of("pt.isel.RepositoryReflect"),
+                                        "getById",
+                                        MethodTypeDesc.of(CD_Object, CD_Object)
+                                    )
+
+                                    // 7. cast para tipo correto
+                                    code.checkcast(ClassDesc.of(kclass.java.name))
+                                }
+                                else {
+                                    error("Unsupported type in dynamic mapRowToEntity: $kclass")
+                                }
                             }
                         }
-                    }
+
 
                     // Construir instância da entidade com os valores lidos
                     val paramDescs = constructor.parameters.map { it.type.descriptor() }.toTypedArray()
@@ -237,4 +282,10 @@ fun KType.descriptor(): ClassDesc {
     val klass = this.classifier as KClass<*>
     return klass.descriptor()
 }
+
+//verifica a anatoção
+fun KClass<*>.isEntityClass(): Boolean {
+    return this.isData && this.annotations.any { it.annotationClass.simpleName == "Table" }
+}
+
 
