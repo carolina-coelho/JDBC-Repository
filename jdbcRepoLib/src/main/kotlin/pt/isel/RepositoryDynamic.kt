@@ -79,7 +79,7 @@ fun <T : Any> buildRepositoryByteArray(
             .withFlags(ClassFile.ACC_PUBLIC)  // Define a classe como pública
             .createConstructor(domainKlass) // Adiciona o construtor à classe
 
-            // Adiciona o método mapRowToEntity
+            // Adiciona o metodo mapRowToEntity
             .withMethod(
                 "mapRowToEntity",
                 MethodTypeDesc.of(entityCD, ResultSet::class.descriptor()),
