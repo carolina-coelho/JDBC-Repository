@@ -74,9 +74,9 @@ fun <T : Any> buildRepositoryByteArray(
 
     val bytes = ClassFile.of().build(repositoryCD) { clb ->
         clb
-            .withSuperclass(superCD)    // Extende RepositoryReflect
-            .withFlags(ClassFile.ACC_PUBLIC)  // Define a classe como pública
-            .createConstructor(domainKlass) // Adiciona o construtor à classe
+            .withSuperclass(superCD)
+            .withFlags(ClassFile.ACC_PUBLIC)
+            .createConstructor(domainKlass)
 
             // Adiciona o método mapRowToEntity
             .withMethod(
@@ -85,7 +85,6 @@ fun <T : Any> buildRepositoryByteArray(
                 ACC_PUBLIC
             ) { method ->
                 method.withCode { code ->
-
                     code.new_(entityCD)  // Criar uma nova instância da classe dinâmica
                     code.dup()  // Duplicar para poder passar os parâmetros ao construtor
 
@@ -100,54 +99,48 @@ fun <T : Any> buildRepositoryByteArray(
                         code.aload(1) // Carregar `rs` (argumento)
                         code.sipush(index + 1) // Número da coluna (index + 1)
 
-                        when {
-                            // Para tipos primitivos e String, como antes
-                            kclass == Long::class -> code.invokeinterface(
+                        when (kclass) {
+                            Long::class -> code.invokeinterface(
                                 ClassDesc.of(ResultSet::class.java.name),
                                 "getLong",
-                                MethodTypeDesc.of(CD_long, CD_String)
+                                MethodTypeDesc.of(CD_long, CD_int)
                             )
-                            kclass == Int::class -> code.invokeinterface(
+                            Int::class -> code.invokeinterface(
                                 ClassDesc.of(ResultSet::class.java.name),
                                 "getInt",
-                                MethodTypeDesc.of(CD_int, CD_String)
+                                MethodTypeDesc.of(CD_int, CD_int)
                             )
-                            kclass == Boolean::class -> code.invokeinterface(
+                            Boolean::class -> code.invokeinterface(
                                 ClassDesc.of(ResultSet::class.java.name),
                                 "getBoolean",
-                                MethodTypeDesc.of(CD_boolean, CD_String)
+                                MethodTypeDesc.of(CD_boolean, CD_int)
                             )
-                            kclass == String::class -> code.invokeinterface(
+                            String::class -> code.invokeinterface(
                                 ClassDesc.of(ResultSet::class.java.name),
                                 "getString",
-                                MethodTypeDesc.of(CD_String, CD_String)
+                                MethodTypeDesc.of(CD_String, CD_int)
                             )
-                            kclass == java.sql.Date::class -> code.invokeinterface(
+                            java.sql.Date::class -> code.invokeinterface(
                                 ClassDesc.of(ResultSet::class.java.name),
                                 "getDate",
-                                MethodTypeDesc.of(ClassDesc.of("java.sql.Date"), CD_String)
+                                MethodTypeDesc.of(ClassDesc.of("java.sql.Date"), CD_int)
                             )
-                            else -> {
-                                // Caso o campo seja uma chave estrangeira, ou seja, referencie outra tabela
-                                val refRepository = getRepositoryForType(kclass)  // Obtém o repositório da classe referenciada
-
-                                // Invoca o método getById no repositório da entidade referenciada
-                                code.aload(1) // Carregar `rs` (argumento)
-                                code.sipush(index + 1) // Carregar o índice da coluna
+                            // Genérico para qualquer Enum
+                            else -> if (kclass.java.isEnum) {
+                                // Chama getString para obter a String representando o enum
                                 code.invokeinterface(
                                     ClassDesc.of(ResultSet::class.java.name),
-                                    "getLong",
-                                    MethodTypeDesc.of(CD_long, CD_String)
+                                    "getString",
+                                    MethodTypeDesc.of(CD_String, CD_int)
                                 )
-                                // Agora invoca o repositório para obter a instância da entidade referenciada
-                                code.invokeinterface(
-                                    refRepository,  // O repositório que foi carregado dinamicamente
-                                    "getById",
-                                    MethodTypeDesc.of(kclass.descriptor(), CD_long)
+                                // Chama valueOf para transformar a String em um valor do enum
+                                code.invokestatic(
+                                    ClassDesc.of(kclass.java.name),
+                                    "valueOf",
+                                    MethodTypeDesc.of(kclass.descriptor(), CD_String)
                                 )
-
-                                // Armazenar o objeto referenciado
-                                code.astore(index)
+                            } else {
+                                error("Unsupported type in dynamic mapRowToEntity: $kclass")
                             }
                         }
                     }
@@ -155,10 +148,9 @@ fun <T : Any> buildRepositoryByteArray(
                     // Construir instância da entidade com os valores lidos
                     val paramDescs = constructor.parameters.map { it.type.descriptor() }.toTypedArray()
 
-                    // Chamar o construtor da entidade
                     code.invokespecial(
                         entityCD,
-                        "<init>",  // Nome do construtor
+                        "<init>",
                         MethodTypeDesc.of(CD_void, *paramDescs)  // Assinatura do construtor
                     )
 
@@ -168,11 +160,12 @@ fun <T : Any> buildRepositoryByteArray(
             }
     }
 
-    // Escrever o bytecode no ficheiro .class
+    // Escrever o bytecode no arquivo .class
     val file = File("$root/$packageFolder/$className.class")
-    file.parentFile.mkdirs()  // Cria os diretórios caso não existam
-    file.writeBytes(bytes)  // Escreve o bytecode no ficheiro
+    file.parentFile.mkdirs()
+    file.writeBytes(bytes)
 }
+
 
 
 fun getRepositoryForType(kclass: KClass<*>): KClass<*> {
