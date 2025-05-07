@@ -3,8 +3,10 @@ package pt.isel
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
+import pt.isel.MessageRepositoryTest.Companion
 import pt.isel.chat.Channel
 import pt.isel.chat.ChannelType
+import pt.isel.chat.Message
 import pt.isel.chat.dao.ChannelRepositoryJdbc
 import java.sql.Connection
 import java.sql.DriverManager
@@ -22,7 +24,7 @@ class ChannelRepositoryTest {
         @JvmStatic
         fun repositories() =
             listOf<Repository<String, Channel>>(
-                loadDynamicRepo(connection, Channel::class),  // Aqui está a adição do repositório dinâmico
+                RepositoryDynamic(connection, Channel::class),
                 //RepositoryReflect(connection, Channel::class) // Repositório tradicional
             )
     }

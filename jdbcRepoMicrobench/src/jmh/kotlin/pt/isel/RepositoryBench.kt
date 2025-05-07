@@ -7,20 +7,26 @@ import org.openjdk.jmh.annotations.OutputTimeUnit
 import org.openjdk.jmh.annotations.Scope
 import org.openjdk.jmh.annotations.State
 import pt.isel.chat.Channel
+import pt.isel.chat.Message
 import pt.isel.chat.dao.ChannelRepositoryJdbc
+import pt.isel.chat.dao.MessageRepositoryJdbc
 import java.util.concurrent.TimeUnit
 
 @BenchmarkMode(Mode.AverageTime) // Measure execution time per operation
 @OutputTimeUnit(TimeUnit.NANOSECONDS)
 @State(Scope.Benchmark)
 open class RepositoryBench {
-    private val repoJdbc = ChannelRepositoryJdbc(FakeConnection())
+    //private val repoJdbc = ChannelRepositoryJdbc(FakeConnection())
+    private val repoJdbc = MessageRepositoryJdbc(FakeConnection())
 
     private val repoReflect = RepositoryReflect<String, Channel>(FakeConnection(), Channel::class)
 
+    private val repoDynamic = RepositoryDynamic<String,Message>(FakeConnection(), Message::class)
     @Benchmark
-    fun benchRepositoryJdbcGetAllChannels(): List<Channel> = repoJdbc.getAll()
+    //fun benchRepositoryJdbcGetAllChannels(): List<Channel> = repoJdbc.getAll()
+    fun benchRepositoryJdbcGetAllChannels(): List<Message> = repoJdbc.getAll()
 
     @Benchmark
-    fun benchRepositoryReflectGetAllChannels(): List<Channel> = repoReflect.getAll()
+    //fun benchRepositoryReflectGetAllChannels(): List<Channel> = repoReflect.getAll()
+    fun benchRepositoryReflectGetAllChannels(): List<Message> = repoDynamic.getAll()
 }

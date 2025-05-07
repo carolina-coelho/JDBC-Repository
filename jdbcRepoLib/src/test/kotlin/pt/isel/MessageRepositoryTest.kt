@@ -19,7 +19,8 @@ class MessageRepositoryTest {
         @JvmStatic
         fun repositories() =
             listOf<Repository<Long, Message>>(
-                loadDynamicRepo(connection, Message::class),
+                RepositoryDynamic(connection, Message::class),
+                //loadDynamicRepo(connection, Message::class),
                 //RepositoryReflect(connection, Message::class)
             )
     }
