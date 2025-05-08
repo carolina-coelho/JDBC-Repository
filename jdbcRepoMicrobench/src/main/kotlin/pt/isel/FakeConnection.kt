@@ -16,7 +16,9 @@ import java.util.Properties
 import java.util.concurrent.Executor
 
 class FakeConnection : Connection {
-    override fun prepareStatement(sql: String?): PreparedStatement = FakePreparedStatement()
+    val data = mutableMapOf<Any, Any>()
+
+    override fun prepareStatement(sql: String?): PreparedStatement = FakePreparedStatement(sql,data)
 
     override fun prepareStatement(
         p0: String?,

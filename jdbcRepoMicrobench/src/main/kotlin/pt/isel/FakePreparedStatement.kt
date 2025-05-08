@@ -1,5 +1,6 @@
 package pt.isel
 
+import pt.isel.chat.Channel
 import java.io.InputStream
 import java.io.Reader
 import java.math.BigDecimal
@@ -21,9 +22,20 @@ import java.sql.Time
 import java.sql.Timestamp
 import java.util.Calendar
 
-class FakePreparedStatement : PreparedStatement {
+class FakePreparedStatement(
+    private val sql: String?,
+    private val data: MutableMap<Any, Any>
+) : PreparedStatement {
+    private val parameters = mutableListOf<Any?>()
+
+    /*
     private val parameters = mutableMapOf<Int, Any>()
     override fun executeQuery(): ResultSet = FakeResultSet()
+
+    */
+    override fun executeQuery(): ResultSet {
+        return FakeResultSet()
+    }
 
     override fun executeQuery(p0: String?): ResultSet {
         TODO("Not yet implemented")
@@ -43,7 +55,22 @@ class FakePreparedStatement : PreparedStatement {
 
     override fun close() {}
 
+    /*
     override fun executeUpdate(): Int = 1
+
+     */
+    override fun executeUpdate(): Int {
+        if (sql?.startsWith("insert", ignoreCase = true) == true ||
+            sql?.startsWith("update", ignoreCase = true) == true) {
+            // Exemplo para Channel
+            val entity = parameters.find { it is Channel } as? Channel
+            if (entity != null) {
+                data[entity.name] = entity
+            }
+        }
+        return 1
+    }
+
 
     override fun executeUpdate(p0: String?): Int {
         TODO("Not yet implemented")
@@ -186,16 +213,18 @@ class FakePreparedStatement : PreparedStatement {
     override fun clearParameters() {}
 
     override fun setObject(
-        p0: Int,
-        p1: Any?,
-        p2: Int,
+        p0: Int,//parameterIndex
+        p1: Any?,//x(object)
+        p2: Int,//targetSqlType
     ) {
         parameters.clear()
     }
 
+
+
     override fun setObject(
-        p0: Int,
-        p1: Any?,
+        p0: Int,//parameterIndex
+        p1: Any?,//x
     ) {
         parameters[p0] = p1 as Any
     }
@@ -214,7 +243,7 @@ class FakePreparedStatement : PreparedStatement {
         p1: Reader?,
         p2: Int,
     ) {
-        TODO("Not yet implemented")
+        // Para testes, normalmente não faz nada — apenas simula o comportamento
     }
 
     override fun setCharacterStream(
@@ -222,7 +251,10 @@ class FakePreparedStatement : PreparedStatement {
         p1: Reader?,
         p2: Long,
     ) {
-        TODO("Not yet implemented")
+        while (parameters.size < p0){
+            parameters.add(null)
+        }
+        parameters[p0 - 1] = p1
     }
 
     override fun setCharacterStream(
