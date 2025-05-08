@@ -22,6 +22,7 @@ import java.sql.Timestamp
 import java.util.Calendar
 
 class FakePreparedStatement : PreparedStatement {
+    private val parameters = mutableMapOf<Int, Any>()
     override fun executeQuery(): ResultSet = FakeResultSet()
 
     override fun executeQuery(p0: String?): ResultSet {
@@ -31,7 +32,7 @@ class FakePreparedStatement : PreparedStatement {
     override fun setString(
         parameterIndex: Int,
         x: String?,
-    ) {}
+    ) {parameters[parameterIndex] = x ?: ""}
 
     override fun setBytes(
         p0: Int,
@@ -189,14 +190,14 @@ class FakePreparedStatement : PreparedStatement {
         p1: Any?,
         p2: Int,
     ) {
-        TODO("Not yet implemented")
+        parameters.clear()
     }
 
     override fun setObject(
         p0: Int,
         p1: Any?,
     ) {
-        TODO("Not yet implemented")
+        parameters[p0] = p1 as Any
     }
 
     override fun setObject(
@@ -205,7 +206,7 @@ class FakePreparedStatement : PreparedStatement {
         p2: Int,
         p3: Int,
     ) {
-        TODO("Not yet implemented")
+        parameters[p0] = p1 as Any
     }
 
     override fun setCharacterStream(
@@ -365,7 +366,7 @@ class FakePreparedStatement : PreparedStatement {
     override fun setLong(
         parameterIndex: Int,
         x: Long,
-    ) {}
+    ) {parameters[parameterIndex] = x}
 
     override fun setFloat(
         p0: Int,
@@ -391,7 +392,7 @@ class FakePreparedStatement : PreparedStatement {
     override fun setInt(
         parameterIndex: Int,
         x: Int,
-    ) {}
+    ) { parameters[parameterIndex] = x}
 
     override fun setBoolean(
         parameterIndex: Int,
@@ -415,7 +416,7 @@ class FakePreparedStatement : PreparedStatement {
     override fun setDate(
         parameterIndex: Int,
         x: Date?,
-    ) {}
+    ) {parameters[parameterIndex] = x ?: java.sql.Date(0) }
 
     override fun setDate(
         p0: Int,

@@ -1,5 +1,10 @@
 package pt.isel
 
+import pt.isel.ballet.BalletSchool
+import pt.isel.ballet.DanceStyle
+import pt.isel.chat.Channel
+import pt.isel.chat.ChannelType
+import pt.isel.chat.User
 import java.io.InputStream
 import java.io.Reader
 import java.math.BigDecimal
@@ -20,60 +25,31 @@ import java.sql.Time
 import java.sql.Timestamp
 import java.util.Calendar
 
+
+val balletSchool1 = BalletSchool(1L, "Benfica", "Benfica")
+val balletSchool2 =BalletSchool(2L, "Sporting", "Lixo")
+
 class FakeResultSet : ResultSet {
     private var cursor = -1
     private val data: List<Map<String, Any>> =
         listOf(
             mapOf(
-                "name" to "General",
-                "type" to "PUBLIC",
-                "created_at" to 1707720000L,
-                "is_archived" to false,
-                "max_message_length" to 500,
-                "max_members" to 100,
-                "is_read_only" to false,
-                "last_message_timestamp" to 1707722600L,
+                "id" to 1L,
+                "name" to "Hello, world!",
+                "role" to "sapo@gmail.com",
+                "experienceYears" to  1,
+                "ballet_School_id" to  balletSchool1,
+                "style" to DanceStyle.CLASSICAL ,
+
             ),
             mapOf(
-                "name" to "Development",
-                "type" to "PRIVATE",
-                "created_at" to 1707720001L,
-                "is_archived" to false,
-                "max_message_length" to 1000,
-                "max_members" to 50,
-                "is_read_only" to false,
-                "last_message_timestamp" to 1707722500L,
-            ),
-            mapOf(
-                "name" to "Support",
-                "type" to "PUBLIC",
-                "created_at" to 1707720002L,
-                "is_archived" to false,
-                "max_message_length" to 500,
-                "max_members" to 20,
-                "is_read_only" to true,
-                "last_message_timestamp" to 1707722000L,
-            ),
-            mapOf(
-                "name" to "Gaming Chat",
-                "type" to "PUBLIC",
-                "created_at" to 1707720003L,
-                "is_archived" to false,
-                "max_message_length" to 500,
-                "max_members" to 200,
-                "is_read_only" to false,
-                "last_message_timestamp" to 1707722200L,
-            ),
-            mapOf(
-                "name" to "Esports Discussion",
-                "type" to "PRIVATE",
-                "created_at" to 1707720004L,
-                "is_archived" to false,
-                "max_message_length" to 800,
-                "max_members" to 30,
-                "is_read_only" to false,
-                "last_message_timestamp" to 1707722700L,
-            ),
+                "id" to 2L,
+                "name" to "Hello, world!",
+                "role" to "sapo@gmail.com",
+                "experienceYears" to  1,
+                "ballet_School_id" to  balletSchool2 ,
+                "style" to DanceStyle.CLASSICAL,
+            )
         )
 
     override fun next(): Boolean {
@@ -81,17 +57,46 @@ class FakeResultSet : ResultSet {
         return cursor < data.size
     }
 
-    override fun getInt(columnLabel: String): Int = data[cursor][columnLabel] as Int
+    override fun getLong(columnLabel: String): Long {
+        return data[cursor][columnLabel] as? Long ?: 0L
+    }
 
-    override fun getLong(columnLabel: String): Long = data[cursor][columnLabel] as Long
+    override fun getString(columnLabel: String): String {
+        return data[cursor][columnLabel] as? String ?: ""
+    }
 
-    override fun getString(columnLabel: String): String = data[cursor][columnLabel] as String
+    override fun getObject(columnLabel: String?): Any? {
+       /* return when (columnLabel) {
+            "user_id" -> User(2L, "Alice", "alice@example.com", Date.valueOf("1990-01-01"))  // Simula um objeto de usuário
+            "channel_name" -> {
+                // Mapeia "channel_name" para o ChannelType correspondente
+                val channelType = data[cursor]["channel_name"] as? String ?: "PUBLIC"
+                try {
+                    // Verifica se o valor é válido, caso contrário utiliza "PUBLIC" como fallback
+                    ChannelType.PUBLIC
+                } catch (e: IllegalArgumentException) {
+                    ChannelType.PUBLIC // Valor default caso o valor de channel_name não seja válido
+                }.let {
+                    // Retorna um Channel simulado
+                    Channel(
+                        name = "teste",
+                        type = it,
+                        createdAt = 1707720000L,
+                        isArchived = false,  // Simulando o canal como não arquivado
+                        maxMessageLength = 100,
+                        maxMembers = 50,
+                        isReadOnly = false,
+                        lastMessageTimestamp = 1707722600L
+                    )
+                }
+            }
+            else -> null
+        }
 
-    override fun getDate(columnLabel: String): Date = data[cursor][columnLabel] as Date
+        */
+        TODO()
+    }
 
-    override fun getBoolean(columnLabel: String?): Boolean = data[cursor][columnLabel] as Boolean
-
-    override fun getObject(columnLabel: String?): Any? = data[cursor][columnLabel]
 
     override fun getFloat(p0: Int): Float {
         TODO("Not yet implemented")
@@ -143,8 +148,20 @@ class FakeResultSet : ResultSet {
         TODO("Not yet implemented")
     }
 
+    override fun getDate(columnLabel: String?): Date {
+        return data[cursor][columnLabel] as? Date ?: java.sql.Date(0)
+    }
+
     override fun getBoolean(p0: Int): Boolean {
         TODO("Not yet implemented")
+    }
+
+    override fun getBoolean(columnLabel: String?): Boolean {
+        return when (columnLabel) {
+            "is_archived" -> data[cursor]["is_archived"] as? Boolean ?: false
+            "is_read_only" -> data[cursor]["is_read_only"] as? Boolean ?: false
+            else -> false
+        }
     }
 
     override fun getByte(p0: Int): Byte {
@@ -167,8 +184,17 @@ class FakeResultSet : ResultSet {
         TODO("Not yet implemented")
     }
 
-    override fun getLong(p0: Int): Long {
+    override fun getInt(columnLabel: String?): Int {
         TODO("Not yet implemented")
+    }
+
+    override fun getLong(p0: Int): Long {
+        // Ajuste do índice para acessar a linha de dados correta
+        return when (p0) {
+            1 -> data[cursor]["id"] as? Long ?: 0L // A coluna 1 é "id"
+            2 -> data[cursor]["timestamp"] as? Long ?: 0L // A coluna 2 é "timestamp"
+            else -> 0L // Caso o índice não seja 1 ou 2, retornamos 0L como valor padrão
+        }
     }
 
     override fun getDate(

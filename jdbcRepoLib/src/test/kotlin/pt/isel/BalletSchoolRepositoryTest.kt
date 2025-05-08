@@ -1,3 +1,5 @@
+package pt.isel
+
 import org.junit.jupiter.api.Assertions.*
 import pt.isel.DB_URL
 import pt.isel.Repository
@@ -6,6 +8,7 @@ import pt.isel.ballet.BalletSchool
 import java.sql.Connection
 import java.sql.DriverManager
 import kotlin.test.Test
+
 
 
 class BalletSchoolRepositoryTest {
