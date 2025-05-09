@@ -35,6 +35,18 @@ open class RepositoryDynamic<K : Any, T : Any>(
 
     private val repositories = mutableMapOf<KClass<*>, RepositoryReflect<*, *>>()
 
+    fun <K : Any, T : Any> loadAuxiliaryRepository(
+        connection: Connection,
+        domainKlass: KClass<*>
+    ): RepositoryDynamic<K, T> {  // Agora usa RepositoryDynamic ao invés de RepositoryReflect
+        return repositories.getOrPut(domainKlass) {
+            buildRepositoryClassfile(domainKlass)
+                .constructors
+                .first()
+                .call(connection) as RepositoryDynamic<*, *>
+        } as RepositoryDynamic<K, T>  // Retorna um RepositoryDynamic
+    }
+
     fun <K : Any, T : Any> loadDynamicRepo(
         connection: Connection,
         domainKlass: Class<T>,
@@ -81,7 +93,7 @@ open class RepositoryDynamic<K : Any, T : Any>(
                 .withFlags(ClassFile.ACC_PUBLIC)
                 .createConstructor(domainKlass)
 
-                // Adiciona o método mapRowToEntity
+                // Adiciona o metodo mapRowToEntity
                 .withMethod(
                     "mapRowToEntity",
                     MethodTypeDesc.of(entityCD, ResultSet::class.descriptor()),
@@ -172,6 +184,7 @@ open class RepositoryDynamic<K : Any, T : Any>(
                                     )
                                 } // Associações com entidades (User, Channel, etc.)
                                 else if (kclass.isEntityClass()) {
+
                                     code.aload(1) // rs
                                     code.sipush(index + 1)
                                     code.invokeinterface(

@@ -1,5 +1,7 @@
 package pt.isel
 
+import pt.isel.ballet.BalletSchool
+import pt.isel.ballet.DanceStyle
 import java.io.InputStream
 import java.io.Reader
 import java.math.BigDecimal
@@ -20,78 +22,98 @@ import java.sql.Time
 import java.sql.Timestamp
 import java.util.Calendar
 
+data class Dancer(
+    @Pk val id: Long,
+    val name: String,
+    val age: Int,
+    val role: String,
+    val experienceYears: Int,
+    @Column("ballet_School_id") val balletSchool: BalletSchool,
+    val style: DanceStyle
+)
+
+enum class DanceStyle {
+    CLASSICAL,
+    CONTEMPORARY,
+    JAZZ,
+    HIP_HOP,
+    BALLET
+}
+
 class FakeResultSet : ResultSet {
     private var cursor = -1
-    private val data: List<Map<String, Any>> =
+    private val dancers: List<Map<String, Any>> =
         listOf(
             mapOf(
-                "name" to "General",
-                "type" to "PUBLIC",
-                "created_at" to 1707720000L,
-                "is_archived" to false,
-                "max_message_length" to 500,
-                "max_members" to 100,
-                "is_read_only" to false,
-                "last_message_timestamp" to 1707722600L,
+                "id" to 1L,
+                "name" to "Benfica",
+                "age" to 19,
+                "role" to "Teacher",
+                "experienceYears" to 10,
+                "ballet_school_id" to 1L,
+                "style" to "CLASSICAL",
+
             ),
             mapOf(
-                "name" to "Development",
-                "type" to "PRIVATE",
-                "created_at" to 1707720001L,
-                "is_archived" to false,
-                "max_message_length" to 1000,
-                "max_members" to 50,
-                "is_read_only" to false,
-                "last_message_timestamp" to 1707722500L,
+                "id" to 2L,
+                "name" to "Portp",
+                "age" to 25,
+                "role" to "Teacher",
+                "experienceYears" to 10,
+                "ballet_school_id" to 1L,
+                "style" to "CONTEMPORARY",
             ),
+        )
+
+
+    private val BalletSchool: List<Map<String, Any>> =
+        listOf(
             mapOf(
-                "name" to "Support",
-                "type" to "PUBLIC",
-                "created_at" to 1707720002L,
-                "is_archived" to false,
-                "max_message_length" to 500,
-                "max_members" to 20,
-                "is_read_only" to true,
-                "last_message_timestamp" to 1707722000L,
-            ),
+                "id" to 1L,
+                "name" to "Benfica",
+                "age" to 19,
+                "role" to "Teacher",
+                "experienceYears" to 10,
+                "ballet_school_id" to 1L,
+                "style" to "CLASSICAL",
+
+                ),
             mapOf(
-                "name" to "Gaming Chat",
-                "type" to "PUBLIC",
-                "created_at" to 1707720003L,
-                "is_archived" to false,
-                "max_message_length" to 500,
-                "max_members" to 200,
-                "is_read_only" to false,
-                "last_message_timestamp" to 1707722200L,
-            ),
-            mapOf(
-                "name" to "Esports Discussion",
-                "type" to "PRIVATE",
-                "created_at" to 1707720004L,
-                "is_archived" to false,
-                "max_message_length" to 800,
-                "max_members" to 30,
-                "is_read_only" to false,
-                "last_message_timestamp" to 1707722700L,
+                "id" to 2L,
+                "name" to "Portp",
+                "age" to 25,
+                "role" to "Teacher",
+                "experienceYears" to 10,
+                "ballet_school_id" to 1L,
+                "style" to "CONTEMPORARY",
             ),
         )
 
     override fun next(): Boolean {
         cursor++
-        return cursor < data.size
+        return cursor < dancers.size
     }
 
-    override fun getInt(columnLabel: String): Int = data[cursor][columnLabel] as Int
+    override fun getInt(columnLabel: String): Int = dancers[cursor][columnLabel] as Int
 
-    override fun getLong(columnLabel: String): Long = data[cursor][columnLabel] as Long
+    override fun getLong(columnLabel: String): Long {
+     return dancers[cursor][columnLabel] as? Long ?: 0L
+    }
 
-    override fun getString(columnLabel: String): String = data[cursor][columnLabel] as String
+    override fun getString(columnLabel: String): String = dancers[cursor][columnLabel] as? String ?: ""
 
-    override fun getDate(columnLabel: String): Date = data[cursor][columnLabel] as Date
+    override fun getDate(columnLabel: String): Date = dancers[cursor][columnLabel] as? Date ?: Date(0)
 
-    override fun getBoolean(columnLabel: String?): Boolean = data[cursor][columnLabel] as Boolean
+    override fun getBoolean(columnLabel: String?): Boolean = when (columnLabel) {
+        "is_archived" -> dancers[cursor]["is_archived"] as? Boolean ?: false
+        "is_read_only" -> dancers[cursor]["is_read_only"] as? Boolean ?: false
+        else -> false
+    }
 
-    override fun getObject(columnLabel: String?): Any? = data[cursor][columnLabel]
+    override fun getObject(columnLabel: String?): BalletSchool? {
+        println("olaaaaa")
+        return dancers[cursor][columnLabel] as BalletSchool ?: null
+    }
 
     override fun getFloat(p0: Int): Float {
         TODO("Not yet implemented")

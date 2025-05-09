@@ -32,11 +32,22 @@ open class RepositoryReflect<K : Any, T : Any>(
             val kclass = param.type.classifier as? KClass<*>
                 ?: error("Parameter type is not a KClass")
 
+            println("kclass $kclass")
+
             val value = when (kclass) {
-                Long::class -> rs.getLong(paramName).takeIf { !rs.wasNull() }
+                Long::class -> {
+                    println("entrou no Long")
+                    rs.getLong(paramName).takeIf { !rs.wasNull() }
+                }
                 Boolean::class -> rs.getBoolean(paramName).takeIf { !rs.wasNull() }
-                Int::class -> rs.getInt(paramName).takeIf { !rs.wasNull() }
-                String::class -> rs.getString(paramName)
+                Int::class -> {
+                    println("entrou no Int")
+                    rs.getInt(paramName).takeIf { !rs.wasNull() }
+                }
+                String::class -> {
+                    println("entrou no String")
+                    rs.getString(paramName)
+                }
                 java.sql.Date::class -> rs.getDate(paramName)
                 else -> {
                     if (kclass.java.isEnum) {
@@ -45,8 +56,11 @@ open class RepositoryReflect<K : Any, T : Any>(
                         }
                     } else {
                         val fkValue = rs.getObject(paramName)
-                        if (fkValue == null) null
+                        if (fkValue == null) {
+                            null
+                        }
                         else {
+                            println("entrou no objeto")
                             val repo = RepositoryReflect<Any, Any>(
                                 connection,
                                 kclass as KClass<Any>
